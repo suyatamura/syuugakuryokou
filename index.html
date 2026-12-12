@@ -1,0 +1,3372 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>修学旅行 ジャンボタクシー班別行動ルート＆時間・予算チェッカー</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html2pdf.js（A4 PDF直接生成用） -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+      background-color: #f1f5f9;
+      color: #1e293b;
+    }
+
+    /* 印刷・Chromebook Ctrl+P「PDFに保存」専用スタイル */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
+      body {
+        background-color: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #printSubmissionSheet {
+        display: block !important;
+        width: 100% !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 印刷（window.print / Ctrl+P）時にそのままA4 1枚で出力される提出用シート -->
+  <div id="printSubmissionSheet" class="hidden bg-white text-slate-900 p-2">
+    <!-- JSで自動生成 -->
+  </div>
+
+  <!-- A4提出用PDFプレビュー＆保存モーダル -->
+  <div id="cleanPdfModal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 no-print" onclick="if(event.target === this) closeCleanPdfModal()">
+    <div class="bg-white rounded-3xl shadow-2xl border-4 border-indigo-500 max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden">
+      <div class="bg-gradient-to-r from-indigo-700 to-blue-600 text-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div>
+          <h3 class="text-base sm:text-xl font-black">📄 先生提出用 A4行動計画表（PDF保存・印刷）</h3>
+          <p class="text-xs text-indigo-100 font-bold">年・組・班・コース名入りの提出用計画表です。下のボタンからPDF保存できます！</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="executePdfBlobDownload()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-4 py-2 rounded-xl text-xs sm:text-sm shadow transition cursor-pointer">
+            ⬇️ PDFファイル保存
+          </button>
+          <button type="button" onclick="openPdfInNewTab()" class="bg-white hover:bg-indigo-50 text-indigo-900 font-black px-3.5 py-2 rounded-xl text-xs sm:text-sm shadow transition cursor-pointer">
+            ↗ 別タブでPDFを開く
+          </button>
+          <button type="button" onclick="triggerSystemPrintPdf()" class="bg-indigo-900/80 hover:bg-indigo-950 text-white border border-white/40 font-black px-3.5 py-2 rounded-xl text-xs sm:text-sm transition cursor-pointer">
+            🖨️ 印刷(Ctrl+P)
+          </button>
+          <button type="button" onclick="closeCleanPdfModal()" class="bg-white/20 hover:bg-white/30 text-white font-black px-3 py-2 rounded-xl text-xs sm:text-sm transition cursor-pointer">
+            ✕ 閉じる
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-200 flex justify-center">
+        <div id="cleanPdfRenderArea" style="width: 740px; min-height: 1020px; padding: 24px; background: #ffffff; color: #0f172a; box-shadow: 0 10px 25px rgba(0,0,0,0.15); font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', sans-serif;">
+          <!-- JSで提出用A4計画表HTMLを自動描画 -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 京都イラストマップモーダル -->
+  <div id="kyotoMapModal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-1 sm:p-2 no-print" onclick="if(event.target === this) closeKyotoMapModal()">
+    <div class="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border-4 border-sky-500 max-w-[98vw] w-full h-[96vh] max-h-[96vh] flex flex-col overflow-hidden">
+      <div class="bg-gradient-to-r from-sky-600 via-sky-500 to-teal-500 text-white px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 border-b-2 border-sky-700">
+        <div>
+          <h3 class="text-base sm:text-xl font-black flex items-center gap-2">
+            <span>🗺️</span> 京都観光イラストマップ（Kyoto Sightseeing Map）
+          </h3>
+          <p class="text-xs font-bold text-sky-100">京都全体（高雄・鞍馬貴船・大原比叡・嵐山・宇治を含む）の神社・観光地・名産イラストを見て、タップでそのままルート追加！（連続選択できます）</p>
+        </div>
+        <button type="button" onclick="closeKyotoMapModal()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 border-2 border-amber-200 font-black px-5 py-2 rounded-2xl text-sm sm:text-base shadow-lg transition transform hover:scale-105 flex items-center gap-1.5 cursor-pointer">
+          <span>🏠</span> メイン画面へ
+        </button>
+      </div>
+
+      <!-- 京都マップ専用：現在のルート順リアルタイム＆ドラッグ順番変更バー -->
+      <div class="bg-sky-50/95 border-b-2 border-sky-200 px-3 sm:px-5 py-2 shrink-0 space-y-2">
+        <div class="bg-white/95 border-2 border-sky-300 rounded-xl px-3.5 py-1.5 flex items-center gap-2 overflow-x-auto shadow-sm">
+          <span class="text-xs sm:text-sm font-black text-sky-900 shrink-0" title="訪問地をドラッグして順番を入れ替えられます">🗺️ 現在のルート（ドラッグで順番変更可）：</span>
+          <div id="mapModalRouteFlow" class="flex items-center gap-1.5 text-xs sm:text-sm font-black whitespace-nowrap">
+            <span class="bg-sky-600 text-white px-2.5 py-0.5 rounded-md shadow-sm">🚩 宿(09:00)</span>
+            <span class="text-sky-400">➔</span>
+            <span class="bg-teal-600 text-white px-2.5 py-0.5 rounded-md shadow-sm">🏁 清水寺(09:10)</span>
+          </div>
+        </div>
+        <!-- 京都マップ専用：昼食場所追加＆ランチ検索クイックバー -->
+        <div class="bg-orange-50/95 border-2 border-orange-300 rounded-xl px-3.5 py-1.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+          <div class="flex items-center gap-2 text-xs sm:text-sm font-black text-orange-950">
+            <span class="text-base sm:text-lg">🍽️</span>
+            <span>マップ上で昼食のタイミングになったら、ここから昼食スポットを行程に追加できます：</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="searchLunchOnline('京都市 ランチ おすすめ')" class="bg-white hover:bg-orange-100 text-orange-800 border-2 border-orange-400 text-xs sm:text-sm font-black px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1">
+              <span>🔍</span><span>ネットでランチ検索</span>
+            </button>
+            <button type="button" onclick="addLunchStop()" class="bg-orange-500 hover:bg-orange-600 text-white border border-orange-700 text-xs sm:text-sm font-black px-3.5 py-1.5 rounded-xl shadow-sm transition transform hover:scale-[1.02] cursor-pointer flex items-center gap-1">
+              <span>🍽️</span><span>＋ 昼食場所を追加</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-2 sm:p-3 overflow-y-auto flex-1 bg-slate-100 space-y-2.5">
+        <!-- 京都全体＆名産・建造物・周辺エリア枠付き本格観光イラストマップ（SVG） -->
+        <div class="bg-white rounded-2xl border-2 border-slate-300 p-1.5 shadow-md overflow-x-auto">
+          <svg viewBox="0 0 1100 880" class="w-full min-w-[1000px] h-auto select-none" style="font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;">
+            <defs>
+              <!-- 黄金グラデーション（金閣寺・平等院鳳凰） -->
+              <linearGradient id="goldTempleGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fef08a" />
+                <stop offset="50%" stop-color="#facc15" />
+                <stop offset="100%" stop-color="#ca8a04" />
+              </linearGradient>
+              <!-- 左上バナーグラデーション -->
+              <linearGradient id="headerBlueGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#38bdf8" />
+                <stop offset="100%" stop-color="#0284c7" />
+              </linearGradient>
+              <!-- 影フィルター -->
+              <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="130%">
+                <feDropShadow dx="0" dy="2" stdDeviation="1.8" flood-color="#0f172a" flood-opacity="0.24" />
+              </filter>
+              <!-- 追加済みスポット用グレースケールフィルター -->
+              <filter id="addedGrayFilter">
+                <feColorMatrix type="saturate" values="0" />
+                <feComponentTransfer>
+                  <feFuncR type="linear" slope="0.82" intercept="0.12" />
+                  <feFuncG type="linear" slope="0.82" intercept="0.12" />
+                  <feFuncB type="linear" slope="0.82" intercept="0.12" />
+                </feComponentTransfer>
+              </filter>
+            </defs>
+
+            <!-- ベース白〜クリーム地 -->
+            <rect x="0" y="0" width="1100" height="880" rx="12" fill="#fcfdf9" />
+
+            <!-- 東山の緑の山並み（右側） -->
+            <path d="M925,160 Q960,260 935,380 T950,560 L1100,560 L1100,160 Z" fill="#86efac" opacity="0.5" />
+            <path d="M955,160 Q990,280 965,420 L1100,560 L1100,160 Z" fill="#4ade80" opacity="0.4" />
+
+            <!-- 五山の送り火（舟形・左大文字・妙・法・大文字） -->
+            <g transform="translate(310, 92)">
+              <path d="M-24,18 Q0,-12 24,18 Z" fill="#4ade80" stroke="#16a34a" stroke-width="1.2" />
+              <path d="M-9,12 L9,12 L5,15 L-5,15 Z M0,4 L0,12" stroke="#fef08a" stroke-width="1.8" fill="none" />
+            </g>
+            <g transform="translate(215, 225)">
+              <path d="M-26,20 Q0,-12 26,20 Z" fill="#4ade80" stroke="#16a34a" stroke-width="1.2" />
+              <text x="0" y="15" font-size="13" font-weight="900" fill="#fef08a" text-anchor="middle">大</text>
+            </g>
+            <g transform="translate(715, 132)">
+              <path d="M-20,16 Q0,-9 20,16 Z" fill="#4ade80" stroke="#16a34a" stroke-width="1.2" />
+              <text x="0" y="12" font-size="10.5" font-weight="900" fill="#fef08a" text-anchor="middle">妙</text>
+            </g>
+            <g transform="translate(768, 132)">
+              <path d="M-20,16 Q0,-9 20,16 Z" fill="#4ade80" stroke="#16a34a" stroke-width="1.2" />
+              <text x="0" y="12" font-size="10.5" font-weight="900" fill="#fef08a" text-anchor="middle">法</text>
+            </g>
+            <g transform="translate(975, 365)">
+              <path d="M-30,24 Q0,-15 30,24 Z" fill="#22c55e" stroke="#15803d" stroke-width="1.5" />
+              <text x="0" y="17" font-size="15" font-weight="900" fill="#fef08a" text-anchor="middle">大</text>
+              <text x="0" y="36" font-size="9" font-weight="900" fill="#166534" text-anchor="middle">大文字山</text>
+            </g>
+
+            <!-- 京都市内の緻密な碁盤の目道路網（細街路＋オレンジ幹線道路） -->
+            <g stroke="#e2e8f0" stroke-width="1.1">
+              <!-- 縦細街路 -->
+              <line x1="280" y1="90" x2="280" y2="860" />
+              <line x1="310" y1="90" x2="310" y2="860" />
+              <line x1="340" y1="90" x2="340" y2="860" />
+              <line x1="370" y1="90" x2="370" y2="860" />
+              <line x1="400" y1="90" x2="400" y2="860" />
+              <line x1="430" y1="90" x2="430" y2="860" />
+              <line x1="490" y1="90" x2="490" y2="860" />
+              <line x1="550" y1="90" x2="550" y2="860" />
+              <line x1="580" y1="90" x2="580" y2="860" />
+              <line x1="610" y1="90" x2="610" y2="860" />
+              <line x1="680" y1="150" x2="680" y2="860" />
+              <line x1="720" y1="150" x2="720" y2="860" />
+              <line x1="800" y1="160" x2="800" y2="700" />
+              <!-- 横細街路 -->
+              <line x1="210" y1="140" x2="910" y2="140" />
+              <line x1="210" y1="170" x2="910" y2="170" />
+              <line x1="210" y1="230" x2="910" y2="230" />
+              <line x1="210" y1="260" x2="910" y2="260" />
+              <line x1="210" y1="320" x2="910" y2="320" />
+              <line x1="210" y1="350" x2="910" y2="350" />
+              <line x1="210" y1="410" x2="910" y2="410" />
+              <line x1="210" y1="440" x2="910" y2="440" />
+              <line x1="260" y1="500" x2="910" y2="500" />
+              <line x1="260" y1="530" x2="910" y2="530" />
+              <line x1="260" y1="590" x2="910" y2="590" />
+              <line x1="260" y1="650" x2="910" y2="650" />
+              <line x1="260" y1="710" x2="830" y2="710" />
+              <line x1="260" y1="770" x2="830" y2="770" />
+              <line x1="260" y1="830" x2="830" y2="830" />
+            </g>
+
+            <!-- 主要幹線道路（オレンジライン） -->
+            <g stroke="#fb923c" stroke-width="2.5" fill="none" opacity="0.88">
+              <line x1="210" y1="200" x2="915" y2="200" />
+              <line x1="210" y1="290" x2="915" y2="290" />
+              <line x1="210" y1="380" x2="915" y2="380" />
+              <line x1="260" y1="470" x2="915" y2="470" />
+              <line x1="260" y1="560" x2="915" y2="560" />
+              <line x1="260" y1="620" x2="915" y2="620" />
+              <line x1="260" y1="740" x2="830" y2="740" />
+              <!-- 南北幹線 -->
+              <line x1="255" y1="130" x2="255" y2="455" />
+              <line x1="460" y1="85" x2="460" y2="865" />
+              <line x1="520" y1="85" x2="520" y2="865" />
+              <line x1="635" y1="240" x2="635" y2="865" />
+              <line x1="765" y1="165" x2="765" y2="680" />
+            </g>
+
+            <!-- 道路名・エリア名ラベル -->
+            <g font-size="9.5" font-weight="900" fill="#dc2626">
+              <text x="360" y="152">紫竹</text>
+              <text x="512" y="152">上賀茂</text>
+              <text x="615" y="212">下鴨</text>
+              <text x="748" y="160">松ヶ崎</text>
+              <text x="875" y="242">北白川</text>
+              <text x="415" y="305">西陣</text>
+              <text x="225" y="342">衣笠</text>
+              <text x="235" y="395">大将軍</text>
+              <text x="160" y="395">御室</text>
+              <text x="125" y="452">太秦</text>
+              <text x="302" y="545">壬生</text>
+              <text x="722" y="458">東山</text>
+              <text x="722" y="512">祇園</text>
+              <text x="722" y="362">岡崎</text>
+            </g>
+            <g font-size="8" font-weight="bold" fill="#c2410c">
+              <text x="520" y="80" text-anchor="middle">烏丸通</text>
+              <text x="460" y="80" text-anchor="middle">堀川通</text>
+              <text x="275" y="466">四条通</text>
+              <text x="275" y="376">御池通</text>
+              <text x="275" y="286">丸太町通</text>
+            </g>
+
+            <!-- 京都御苑（中央の緑の矩形エリア） -->
+            <g data-map-spot="kyotogyoen" class="cursor-pointer" onclick="addSpotFromMap('kyotogyoen')" filter="url(#cardShadow)">
+              <rect x="532" y="300" width="88" height="72" rx="6" fill="#bbf7d0" stroke="#4ade80" stroke-width="1.5" />
+              <polygon points="576,312 554,322 598,322" fill="#78350f" />
+              <rect x="559" y="322" width="34" height="10" fill="#fef3c7" stroke="#78350f" stroke-width="1" />
+              <circle cx="556" cy="346" r="6" fill="#f472b6" />
+              <circle cx="596" cy="346" r="6" fill="#f472b6" />
+              <rect class="map-btn-rect" data-default-fill="#15803d" x="524" y="352" width="104" height="22" rx="6" fill="#15803d" />
+              <text class="map-btn-text" data-default-text="＋ 🌿 京都御苑" x="576" y="367" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🌿 京都御苑</text>
+            </g>
+
+            <!-- 鴨川（賀茂川＋高野川合流デルタ〜南下） -->
+            <path d="M405,72 Q535,180 658,245" stroke="#38bdf8" stroke-width="10" fill="none" stroke-linecap="round" />
+            <path d="M840,155 Q745,200 658,245" stroke="#38bdf8" stroke-width="10" fill="none" stroke-linecap="round" />
+            <path d="M658,245 Q662,440 645,620 T610,870" stroke="#38bdf8" stroke-width="14" fill="none" stroke-linecap="round" />
+            <path d="M658,245 Q662,440 645,620 T610,870" stroke="#e0f2fe" stroke-width="4" fill="none" stroke-dasharray="10,8" />
+            <text x="670" y="425" font-size="11" font-weight="900" fill="#0369a1">鴨川</text>
+
+            <!-- JR線路（白黒破線） -->
+            <path d="M265,672 L830,672" stroke="#334155" stroke-width="4.5" />
+            <path d="M265,672 L830,672" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="7,7" />
+
+            <!-- 1. 左上：京都観光マップヘッダーバナー -->
+            <g transform="translate(8, 8)" filter="url(#cardShadow)">
+              <rect x="0" y="0" width="560" height="62" rx="10" fill="url(#headerBlueGrad)" stroke="#ffffff" stroke-width="2" />
+              <circle cx="24" cy="18" r="8" fill="#fbcfe8" />
+              <circle cx="42" cy="38" r="10" fill="#f9a8d4" />
+              <circle cx="18" cy="48" r="7" fill="#f472b6" />
+              <text x="275" y="32" font-size="27" font-weight="900" fill="#ffffff" stroke="#0f172a" stroke-width="0.9" text-anchor="middle" letter-spacing="2">京都観光マップ</text>
+              <text x="275" y="52" font-size="12" font-weight="900" fill="#e0f2fe" text-anchor="middle">Kyoto Sightseeing Map（京都全体・名産・建造物イラストマップ）</text>
+              <circle cx="515" cy="20" r="9" fill="#ef4444" />
+              <circle cx="536" cy="40" r="10" fill="#f97316" />
+              <circle cx="508" cy="48" r="7" fill="#dc2626" />
+            </g>
+
+            <!-- 2. 上部インセット枠：【鞍馬・貴船】 -->
+            <g transform="translate(580, 6)">
+              <rect x="0" y="0" width="255" height="112" rx="10" fill="#ffffff" stroke="#1e293b" stroke-width="2" />
+              <path d="M35,5 Q55,55 45,108" stroke="#38bdf8" stroke-width="7" fill="none" />
+              <!-- 貴船神社（クリックで追加） -->
+              <g data-map-spot="kifunejinja" class="cursor-pointer" onclick="addSpotFromMap('kifunejinja')" filter="url(#cardShadow)">
+                <polygon points="94,12 74,22 114,22" fill="#1e293b" />
+                <rect x="79" y="22" width="30" height="10" fill="#dc2626" />
+                <rect class="map-btn-rect" data-default-fill="#dc2626" x="52" y="34" width="84" height="20" rx="5" fill="#dc2626" />
+                <text class="map-btn-text" data-default-text="＋ ⛩️ 貴船神社" x="94" y="48" font-size="9" font-weight="900" fill="#ffffff" text-anchor="middle">＋ ⛩️ 貴船神社</text>
+              </g>
+              <!-- 鞍馬寺（クリックで追加） -->
+              <g data-map-spot="kuramadera" class="cursor-pointer" onclick="addSpotFromMap('kuramadera')" filter="url(#cardShadow)">
+                <polygon points="192,14 170,24 214,24" fill="#334155" />
+                <rect x="175" y="24" width="34" height="10" fill="#92400e" />
+                <rect class="map-btn-rect" data-default-fill="#92400e" x="150" y="36" width="84" height="20" rx="5" fill="#92400e" />
+                <text class="map-btn-text" data-default-text="＋ 👺 鞍馬寺" x="192" y="50" font-size="9" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 👺 鞍馬寺</text>
+              </g>
+              <circle cx="24" cy="76" r="8" fill="#f87171" />
+              <line x1="16" y1="76" x2="8" y2="76" stroke="#dc2626" stroke-width="3" />
+              <rect x="16" y="84" width="16" height="18" rx="3" fill="#fef08a" stroke="#ca8a04" stroke-width="1" />
+              <text x="24" y="109" font-size="7.5" font-weight="900" fill="#991b1b" text-anchor="middle">鞍馬天狗</text>
+              <rect x="132" y="76" width="114" height="28" rx="6" fill="#ef4444" />
+              <text x="189" y="90" font-size="11" font-weight="900" fill="#ffffff" text-anchor="middle">鞍馬・貴船</text>
+              <text x="189" y="100" font-size="7.5" font-weight="bold" fill="#fee2e2" text-anchor="middle">Kurama, Kibune</text>
+            </g>
+
+            <!-- 3. 右上インセット枠：【大原・比叡】 -->
+            <g transform="translate(945, 6)">
+              <rect x="0" y="0" width="147" height="145" rx="10" fill="#ffffff" stroke="#1e293b" stroke-width="2" />
+              <rect x="26" y="6" width="114" height="26" rx="6" fill="#ef4444" />
+              <text x="83" y="19" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle">大原・比叡</text>
+              <text x="83" y="29" font-size="7.5" font-weight="bold" fill="#fee2e2" text-anchor="middle">Ohara, Hiei</text>
+              <!-- 三千院（クリックで追加） -->
+              <g data-map-spot="sanzenin" class="cursor-pointer" onclick="addSpotFromMap('sanzenin')" filter="url(#cardShadow)">
+                <polygon points="73,37 53,46 93,46" fill="#334155" />
+                <rect x="57" y="46" width="32" height="9" fill="#78350f" />
+                <rect class="map-btn-rect" data-default-fill="#15803d" x="15" y="57" width="116" height="20" rx="5" fill="#15803d" />
+                <text class="map-btn-text" data-default-text="＋ 🌿 大原・三千院" x="73" y="71" font-size="9" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🌿 大原・三千院</text>
+              </g>
+              <!-- 比叡山延暦寺（クリックで追加） -->
+              <g data-map-spot="enryakuji" class="cursor-pointer" onclick="addSpotFromMap('enryakuji')" filter="url(#cardShadow)">
+                <polygon points="73,83 51,93 95,93" fill="#1e293b" />
+                <rect x="56" y="93" width="34" height="10" fill="#dc2626" />
+                <rect class="map-btn-rect" data-default-fill="#b91c1c" x="11" y="105" width="124" height="20" rx="5" fill="#b91c1c" />
+                <text class="map-btn-text" data-default-text="＋ ⛰️ 比叡山延暦寺" x="73" y="119" font-size="9" font-weight="900" fill="#ffffff" text-anchor="middle">＋ ⛰️ 比叡山延暦寺</text>
+              </g>
+              <text x="74" y="139" font-size="8" font-weight="bold" fill="#166534" text-anchor="middle">🌲 苔むす庭園と紅葉の名所</text>
+            </g>
+
+            <!-- 4. 左上インセット枠：【高雄】 -->
+            <g transform="translate(8, 76)">
+              <rect x="0" y="0" width="175" height="130" rx="10" fill="#ffffff" stroke="#1e293b" stroke-width="2" />
+              <rect x="8" y="7" width="62" height="26" rx="6" fill="#ef4444" />
+              <text x="39" y="20" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle">高雄</text>
+              <text x="39" y="30" font-size="7.5" font-weight="bold" fill="#fee2e2" text-anchor="middle">Takao</text>
+              <!-- 高山寺（クリックで追加） -->
+              <g data-map-spot="kozanji" class="cursor-pointer" onclick="addSpotFromMap('kozanji')" filter="url(#cardShadow)">
+                <polygon points="122,10 100,19 144,19" fill="#334155" />
+                <rect x="105" y="19" width="34" height="9" fill="#92400e" />
+                <rect class="map-btn-rect" data-default-fill="#b45309" x="74" y="30" width="96" height="20" rx="5" fill="#b45309" />
+                <text class="map-btn-text" data-default-text="＋ 📜 高山寺" x="122" y="44" font-size="9" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 📜 高山寺</text>
+              </g>
+              <!-- 神護寺（クリックで追加） -->
+              <g data-map-spot="jingoji" class="cursor-pointer" onclick="addSpotFromMap('jingoji')" filter="url(#cardShadow)">
+                <polygon points="87,56 61,66 113,66" fill="#1e293b" />
+                <rect x="67" y="66" width="40" height="10" fill="#78350f" />
+                <rect class="map-btn-rect" data-default-fill="#c2410c" x="14" y="78" width="146" height="21" rx="5" fill="#c2410c" />
+                <text class="map-btn-text" data-default-text="＋ 🍁 神護寺(かわらけ投げ)" x="87" y="92" font-size="8.8" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🍁 神護寺(かわらけ投げ)</text>
+              </g>
+              <text x="88" y="118" font-size="8" font-weight="bold" fill="#b45309" text-anchor="middle">🍁 清滝川と紅葉の渓谷</text>
+            </g>
+
+            <!-- 5. 左下インセット枠：【嵐山・嵯峨野】 -->
+            <g transform="translate(8, 470)">
+              <rect x="0" y="0" width="242" height="402" rx="12" fill="#ffffff" stroke="#1e293b" stroke-width="2.5" />
+              <rect x="10" y="10" width="118" height="32" rx="6" fill="#ef4444" />
+              <text x="69" y="25" font-size="12" font-weight="900" fill="#ffffff" text-anchor="middle">嵐山・嵯峨野</text>
+              <text x="69" y="37" font-size="8.5" font-weight="bold" fill="#fee2e2" text-anchor="middle">Arashiyama, Saga</text>
+
+              <line x1="20" y1="95" x2="230" y2="95" stroke="#f472b6" stroke-width="2" />
+              <line x1="125" y1="50" x2="125" y2="335" stroke="#f472b6" stroke-width="2" />
+              <path d="M10,205 Q95,200 145,235 T235,385" stroke="#38bdf8" stroke-width="15" fill="none" stroke-linecap="round" />
+              <text x="165" y="315" font-size="10" font-weight="900" fill="#0369a1" transform="rotate(42 165,315)">桂川</text>
+
+              <!-- 嵐山キモノフォレスト -->
+              <g data-map-spot="arashiyama_kimono" class="cursor-pointer" onclick="addSpotFromMap('arashiyama_kimono')" filter="url(#cardShadow)">
+                <rect x="148" y="45" width="6" height="20" rx="2" fill="#ec4899" />
+                <rect x="157" y="45" width="6" height="20" rx="2" fill="#8b5cf6" />
+                <rect x="166" y="45" width="6" height="20" rx="2" fill="#06b6d4" />
+                <rect x="175" y="45" width="6" height="20" rx="2" fill="#f59e0b" />
+                <rect x="184" y="45" width="6" height="20" rx="2" fill="#10b981" />
+                <rect class="map-btn-rect" data-default-fill="#065f46" x="122" y="67" width="110" height="22" rx="6" fill="#065f46" />
+                <text class="map-btn-text" data-default-text="＋ キモノフォレスト" x="177" y="82" font-size="9.5" font-weight="900" fill="#ffffff" text-anchor="middle">＋ キモノフォレスト</text>
+              </g>
+
+              <!-- 天龍寺（世界遺産） -->
+              <g data-map-spot="tenryuji" class="cursor-pointer" onclick="addSpotFromMap('tenryuji')" filter="url(#cardShadow)">
+                <polygon points="82,110 52,123 112,123" fill="#334155" />
+                <rect x="58" y="123" width="48" height="14" fill="#fef3c7" stroke="#78350f" stroke-width="1.2" />
+                <rect class="map-btn-rect" data-default-fill="#047857" x="16" y="139" width="132" height="23" rx="6" fill="#047857" />
+                <text class="map-btn-text" data-default-text="＋ 天龍寺（世界遺産）" x="82" y="154" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 天龍寺（世界遺産）</text>
+              </g>
+
+              <!-- 渡月橋・竹林の小径 -->
+              <g data-map-spot="arashiyama_togetsukyo" class="cursor-pointer" onclick="addSpotFromMap('arashiyama_togetsukyo')" filter="url(#cardShadow)">
+                <line x1="22" y1="175" x2="22" y2="210" stroke="#16a34a" stroke-width="3" />
+                <line x1="28" y1="179" x2="28" y2="210" stroke="#22c55e" stroke-width="2.5" />
+                <path d="M55,212 Q105,200 155,212" stroke="#92400e" stroke-width="4.5" fill="none" />
+                <line x1="75" y1="209" x2="75" y2="218" stroke="#78350f" stroke-width="2" />
+                <line x1="105" y1="206" x2="105" y2="218" stroke="#78350f" stroke-width="2" />
+                <line x1="135" y1="209" x2="135" y2="218" stroke="#78350f" stroke-width="2" />
+                <rect class="map-btn-rect" data-default-fill="#059669" x="30" y="221" width="146" height="24" rx="7" fill="#059669" />
+                <text class="map-btn-text" data-default-text="＋ 渡月橋・竹林の小径" x="103" y="237" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 渡月橋・竹林の小径</text>
+              </g>
+
+              <!-- 名産・グルメ -->
+              <g transform="translate(155, 255)">
+                <rect x="0" y="0" width="76" height="42" rx="7" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.2" />
+                <text x="38" y="15" font-size="9" font-weight="900" fill="#92400e" text-anchor="middle">🍡 嵐山名産</text>
+                <text x="38" y="27" font-size="8" font-weight="bold" fill="#78350f" text-anchor="middle">湯豆腐・京ばあむ</text>
+                <text x="38" y="37" font-size="8" font-weight="bold" fill="#15803d" text-anchor="middle">抹茶ソフト食べ歩き</text>
+              </g>
+
+              <path d="M0,360 Q45,328 95,360 T175,402 L0,402 Z" fill="#4ade80" />
+              <g transform="translate(42, 305)">
+                <circle cx="0" cy="-10" r="7" fill="#fed7aa" stroke="#7c2d12" stroke-width="1.2" />
+                <path d="M-7,-12 Q0,-20 7,-12" fill="#1e293b" />
+                <rect x="-7" y="-2" width="14" height="16" rx="4" fill="#16a34a" />
+                <rect x="12" y="-14" width="76" height="26" rx="8" fill="#ffffff" stroke="#1e293b" stroke-width="1.2" />
+                <text x="50" y="-3" font-size="8.5" font-weight="900" fill="#1e293b" text-anchor="middle">嵐山もタクシーで</text>
+                <text x="50" y="8" font-size="8.5" font-weight="900" fill="#059669" text-anchor="middle">ラクラク移動！</text>
+              </g>
+            </g>
+
+            <!-- 6. 右下インセット枠1：【醍醐】 -->
+            <g transform="translate(888, 572)">
+              <rect x="0" y="0" width="204" height="142" rx="10" fill="#ffffff" stroke="#1e293b" stroke-width="2" />
+              <rect x="8" y="106" width="66" height="28" rx="6" fill="#ef4444" />
+              <text x="41" y="120" font-size="11" font-weight="900" fill="#ffffff" text-anchor="middle">醍醐</text>
+              <text x="41" y="130" font-size="8" font-weight="bold" fill="#fee2e2" text-anchor="middle">Daigo</text>
+              <circle cx="42" cy="36" r="14" fill="#fbcfe8" />
+              <circle cx="62" cy="52" r="12" fill="#f9a8d4" />
+              <g data-map-spot="daigoji" class="cursor-pointer" onclick="addSpotFromMap('daigoji')" filter="url(#cardShadow)">
+                <polygon points="145,16 131,24 159,24" fill="#334155" />
+                <polygon points="145,27 129,35 161,35" fill="#1e293b" />
+                <polygon points="145,38 127,46 163,46" fill="#334155" />
+                <polygon points="145,49 125,57 165,57" fill="#1e293b" />
+                <rect x="133" y="57" width="24" height="13" fill="#dc2626" />
+                <rect class="map-btn-rect" data-default-fill="#be185d" x="78" y="73" width="120" height="24" rx="7" fill="#be185d" />
+                <text class="map-btn-text" data-default-text="＋ 🌸 醍醐寺" x="138" y="89" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🌸 醍醐寺</text>
+              </g>
+              <text x="138" y="114" font-size="7.5" font-weight="bold" fill="#be185d" text-anchor="middle">🌸 豊臣秀吉「醍醐の花見」</text>
+            </g>
+
+            <!-- 7. 右下インセット枠2：【宇治】 -->
+            <g transform="translate(838, 720)">
+              <rect x="0" y="0" width="254" height="152" rx="10" fill="#ffffff" stroke="#1e293b" stroke-width="2" />
+              <path d="M18,5 L145,148" stroke="#38bdf8" stroke-width="14" fill="none" />
+              <text x="72" y="76" font-size="9.5" font-weight="900" fill="#0369a1" transform="rotate(48 72,76)">宇治川</text>
+              <g data-map-spot="byodoin" class="cursor-pointer" onclick="addSpotFromMap('byodoin')" filter="url(#cardShadow)">
+                <rect x="12" y="106" width="114" height="8" rx="4" fill="#0ea5e9" />
+                <polygon points="69,74 45,86 93,86" fill="#78350f" />
+                <rect x="51" y="86" width="36" height="18" fill="#dc2626" />
+                <rect x="29" y="92" width="22" height="12" fill="#dc2626" />
+                <rect x="87" y="92" width="22" height="12" fill="#dc2626" />
+                <rect class="map-btn-rect" data-default-fill="#b91c1c" x="6" y="118" width="134" height="24" rx="7" fill="#b91c1c" />
+                <text class="map-btn-text" data-default-text="＋ 🏯 平等院鳳凰堂" x="73" y="134" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🏯 平等院鳳凰堂</text>
+              </g>
+              <g transform="translate(132, 14)">
+                <rect x="0" y="0" width="110" height="44" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.2" />
+                <text x="55" y="16" font-size="9.5" font-weight="900" fill="#14532d" text-anchor="middle">🍵 名産：宇治茶</text>
+                <text x="55" y="29" font-size="8" font-weight="bold" fill="#166534" text-anchor="middle">抹茶パフェ・茶そば</text>
+                <text x="55" y="40" font-size="8" font-weight="bold" fill="#166534" text-anchor="middle">源氏物語ミュージアム</text>
+              </g>
+              <rect x="180" y="114" width="66" height="28" rx="6" fill="#ef4444" />
+              <text x="213" y="128" font-size="11" font-weight="900" fill="#ffffff" text-anchor="middle">宇治</text>
+              <text x="213" y="138" font-size="8" font-weight="bold" fill="#fee2e2" text-anchor="middle">Uji</text>
+            </g>
+
+            <!-- 8. 右上：出発地点（琵琶湖グランドホテル） -->
+            <g transform="translate(838, 155)" filter="url(#cardShadow)">
+              <rect x="0" y="0" width="252" height="58" rx="12" fill="#1d4ed8" stroke="#fde047" stroke-width="2.5" />
+              <text x="126" y="18" font-size="10.5" font-weight="900" fill="#fde047" text-anchor="middle">🚩 09:00 出発（全班固定）</text>
+              <text x="126" y="36" font-size="13.5" font-weight="900" fill="#ffffff" text-anchor="middle">琵琶湖グランドホテル</text>
+              <text x="126" y="51" font-size="9" font-weight="bold" fill="#dbeafe" text-anchor="middle">🚕 滋賀県大津市から京都市内へ！</text>
+            </g>
+
+            <!-- 9. 本図内の主要観光地・神社仏閣イラスト（タップでルート追加） -->
+            <!-- 【上賀茂神社】 -->
+            <g data-map-spot="kamigamojinja" class="cursor-pointer" onclick="addSpotFromMap('kamigamojinja')" filter="url(#cardShadow)">
+              <polygon points="465,86 439,98 491,98" fill="#334155" />
+              <rect x="445" y="98" width="40" height="12" fill="#fef3c7" stroke="#78350f" stroke-width="1" />
+              <rect class="map-btn-rect" data-default-fill="#047857" x="403" y="112" width="124" height="22" rx="6" fill="#047857" />
+              <text class="map-btn-text" data-default-text="＋ ⛩️ 上賀茂神社" x="465" y="127" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">＋ ⛩️ 上賀茂神社</text>
+            </g>
+
+            <!-- 【下鴨神社】 -->
+            <g data-map-spot="shimogamojinja" class="cursor-pointer" onclick="addSpotFromMap('shimogamojinja')" filter="url(#cardShadow)">
+              <polygon points="658,158 632,170 684,170" fill="#1e293b" />
+              <rect x="638" y="170" width="40" height="14" fill="#dc2626" />
+              <rect class="map-btn-rect" data-default-fill="#059669" x="594" y="186" width="128" height="22" rx="6" fill="#059669" />
+              <text class="map-btn-text" data-default-text="＋ 🌲 下鴨神社" x="658" y="201" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🌲 下鴨神社</text>
+            </g>
+
+            <!-- 【金閣寺（鹿苑寺）】 -->
+            <g data-map-spot="kinkakuji" class="cursor-pointer" onclick="addSpotFromMap('kinkakuji')" filter="url(#cardShadow)">
+              <ellipse cx="290" cy="235" rx="42" ry="7" fill="#38bdf8" />
+              <circle cx="290" cy="184" r="3.5" fill="#f59e0b" />
+              <polygon points="290,188 270,198 310,198" fill="#334155" />
+              <rect x="275" y="198" width="30" height="9" fill="url(#goldTempleGrad)" stroke="#92400e" stroke-width="1" />
+              <polygon points="290,204 263,214 317,214" fill="#334155" />
+              <rect x="268" y="214" width="44" height="9" fill="url(#goldTempleGrad)" stroke="#92400e" stroke-width="1" />
+              <polygon points="290,220 257,228 323,228" fill="#334155" />
+              <rect x="263" y="228" width="54" height="7" fill="#fef3c7" stroke="#78350f" stroke-width="1" />
+              <rect class="map-btn-rect" data-default-fill="#ca8a04" x="220" y="242" width="140" height="24" rx="7" fill="#ca8a04" stroke="#fef08a" stroke-width="1.5" />
+              <text class="map-btn-text" data-default-text="＋ ✨ 金閣寺（鹿苑寺）" x="290" y="258" font-size="11" font-weight="900" fill="#ffffff" text-anchor="middle">＋ ✨ 金閣寺（鹿苑寺）</text>
+            </g>
+
+            <!-- 【龍安寺（石庭）】 -->
+            <g data-map-spot="ryoanji" class="cursor-pointer" onclick="addSpotFromMap('ryoanji')" filter="url(#cardShadow)">
+              <rect x="119" y="254" width="52" height="22" rx="3" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2" />
+              <circle cx="133" cy="263" r="3.5" fill="#475569" />
+              <circle cx="151" cy="267" r="4" fill="#475569" />
+              <circle cx="160" cy="261" r="2.5" fill="#475569" />
+              <rect class="map-btn-rect" data-default-fill="#475569" x="83" y="279" width="124" height="22" rx="6" fill="#475569" />
+              <text class="map-btn-text" data-default-text="＋ 🪨 龍安寺（石庭）" x="145" y="294" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🪨 龍安寺（石庭）</text>
+            </g>
+
+            <!-- 【北野天満宮】 -->
+            <g data-map-spot="kitanotenmangu" class="cursor-pointer" onclick="addSpotFromMap('kitanotenmangu')" filter="url(#cardShadow)">
+              <polygon points="325,282 298,294 352,294" fill="#1e293b" />
+              <rect x="304" y="294" width="42" height="16" fill="#dc2626" />
+              <rect x="319" y="299" width="12" height="11" fill="#fef2f2" />
+              <circle cx="358" cy="298" r="5" fill="#f472b6" />
+              <rect class="map-btn-rect" data-default-fill="#a16207" x="262" y="312" width="126" height="24" rx="7" fill="#a16207" />
+              <text class="map-btn-text" data-default-text="＋ 📚 北野天満宮" x="325" y="328" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 📚 北野天満宮</text>
+            </g>
+
+            <!-- 【晴明神社】 -->
+            <g data-map-spot="seimeijinja" class="cursor-pointer" onclick="addSpotFromMap('seimeijinja')" filter="url(#cardShadow)">
+              <circle cx="465" cy="295" r="13" fill="#1e293b" />
+              <polygon points="465,286 470,302 457,292 473,292 460,302" fill="none" stroke="#facc15" stroke-width="1.5" />
+              <rect class="map-btn-rect" data-default-fill="#4f46e5" x="412" y="311" width="106" height="22" rx="6" fill="#4f46e5" />
+              <text class="map-btn-text" data-default-text="＋ ⭐ 晴明神社" x="465" y="326" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">＋ ⭐ 晴明神社</text>
+            </g>
+
+            <!-- 【太秦映画村】 -->
+            <g data-map-spot="uzumasa" class="cursor-pointer" onclick="addSpotFromMap('uzumasa')" filter="url(#cardShadow)">
+              <circle cx="195" cy="396" r="7" fill="#1e293b" />
+              <rect x="190" y="394" width="10" height="3" fill="#fed7aa" />
+              <rect x="188" y="404" width="14" height="14" rx="3" fill="#1e293b" />
+              <rect class="map-btn-rect" data-default-fill="#7c3aed" x="137" y="421" width="116" height="22" rx="6" fill="#7c3aed" />
+              <text class="map-btn-text" data-default-text="＋ 🎬 太秦映画村" x="195" y="436" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🎬 太秦映画村</text>
+            </g>
+
+            <!-- 【二条城】 -->
+            <g data-map-spot="nijojo" class="cursor-pointer" onclick="addSpotFromMap('nijojo')" filter="url(#cardShadow)">
+              <rect x="360" y="405" width="88" height="9" rx="4" fill="#38bdf8" />
+              <polygon points="366,405 372,392 436,392 442,405" fill="#94a3b8" stroke="#475569" stroke-width="1" />
+              <rect x="380" y="378" width="48" height="14" fill="#ffffff" stroke="#334155" stroke-width="1.2" />
+              <polygon points="404,365 373,378 435,378" fill="#1e293b" />
+              <polygon points="404,355 386,366 422,366" fill="#334155" />
+              <rect class="map-btn-rect" data-default-fill="#2563eb" x="342" y="416" width="124" height="25" rx="7" fill="#2563eb" />
+              <text class="map-btn-text" data-default-text="＋ 🏯 二条城" x="404" y="432" font-size="11" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🏯 二条城</text>
+            </g>
+
+            <!-- 【錦市場・新京極】 -->
+            <g data-map-spot="nishiki" class="cursor-pointer" onclick="addSpotFromMap('nishiki')" filter="url(#cardShadow)">
+              <path d="M510,468 L570,468 L565,456 L515,456 Z" fill="#ef4444" />
+              <rect x="515" y="468" width="50" height="15" fill="#ffffff" stroke="#dc2626" stroke-width="1.5" />
+              <line x1="527" y1="456" x2="527" y2="468" stroke="#facc15" stroke-width="3" />
+              <line x1="540" y1="456" x2="540" y2="468" stroke="#22c55e" stroke-width="3" />
+              <line x1="553" y1="456" x2="553" y2="468" stroke="#3b82f6" stroke-width="3" />
+              <rect class="map-btn-rect" data-default-fill="#1d4ed8" x="475" y="485" width="130" height="24" rx="7" fill="#1d4ed8" />
+              <text class="map-btn-text" data-default-text="＋ 🍡 錦市場・新京極" x="540" y="501" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🍡 錦市場・新京極</text>
+            </g>
+
+            <!-- 【銀閣寺（慈照寺）】 -->
+            <g data-map-spot="ginkakuji" class="cursor-pointer" onclick="addSpotFromMap('ginkakuji')" filter="url(#cardShadow)">
+              <polygon points="822,258 845,242 868,258" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1" />
+              <polygon points="886,226 864,238 908,238" fill="#1e293b" />
+              <rect x="869" y="238" width="34" height="10" fill="#78350f" />
+              <polygon points="886,245 858,255 914,255" fill="#334155" />
+              <rect x="864" y="255" width="44" height="10" fill="#92400e" />
+              <rect class="map-btn-rect" data-default-fill="#0d9488" x="795" y="267" width="138" height="24" rx="7" fill="#0d9488" />
+              <text class="map-btn-text" data-default-text="＋ 銀閣寺・哲学の道" x="864" y="283" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 銀閣寺・哲学の道</text>
+            </g>
+
+            <!-- 【南禅寺（水路閣）】 -->
+            <g data-map-spot="nanzenji" class="cursor-pointer" onclick="addSpotFromMap('nanzenji')" filter="url(#cardShadow)">
+              <rect x="822" y="308" width="76" height="21" rx="2" fill="#b45309" stroke="#7c2d12" stroke-width="1.2" />
+              <path d="M830,329 A6,8 0 0,1 842,329 Z" fill="#fef3c7" />
+              <path d="M854,329 A6,8 0 0,1 866,329 Z" fill="#fef3c7" />
+              <path d="M878,329 A6,8 0 0,1 890,329 Z" fill="#fef3c7" />
+              <rect class="map-btn-rect" data-default-fill="#0f766e" x="793" y="331" width="134" height="24" rx="7" fill="#0f766e" />
+              <text class="map-btn-text" data-default-text="＋ 南禅寺（水路閣）" x="860" y="347" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 南禅寺（水路閣）</text>
+            </g>
+
+            <!-- 【平安神宮】 -->
+            <g data-map-spot="heianjingu" class="cursor-pointer" onclick="addSpotFromMap('heianjingu')" filter="url(#cardShadow)">
+              <rect x="735" y="370" width="54" height="5" rx="2" fill="#dc2626" />
+              <rect x="741" y="378" width="42" height="4" fill="#dc2626" />
+              <rect x="746" y="373" width="5" height="22" fill="#dc2626" />
+              <rect x="773" y="373" width="5" height="22" fill="#dc2626" />
+              <rect class="map-btn-rect" data-default-fill="#e11d48" x="701" y="397" width="122" height="24" rx="7" fill="#e11d48" />
+              <text class="map-btn-text" data-default-text="＋ ⛩️ 平安神宮" x="762" y="413" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle">＋ ⛩️ 平安神宮</text>
+            </g>
+
+            <!-- 【八坂神社・祇園】 -->
+            <g data-map-spot="yasaka_gion" class="cursor-pointer" onclick="addSpotFromMap('yasaka_gion')" filter="url(#cardShadow)">
+              <polygon points="782,448 753,460 811,460" fill="#1e293b" />
+              <rect x="759" y="460" width="46" height="15" fill="#dc2626" />
+              <circle cx="769" cy="466" r="2.5" fill="#fef08a" />
+              <circle cx="795" cy="466" r="2.5" fill="#fef08a" />
+              <rect class="map-btn-rect" data-default-fill="#be123c" x="715" y="477" width="136" height="24" rx="7" fill="#be123c" />
+              <text class="map-btn-text" data-default-text="＋ 八坂神社・祇園" x="783" y="493" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 八坂神社・祇園</text>
+            </g>
+
+            <!-- 【清水寺】 -->
+            <g data-map-spot="kiyomizu_niomon" class="cursor-pointer" onclick="toggleCheckpointFromCard()" filter="url(#cardShadow)">
+              <polygon points="845,512 805,528 885,528" fill="#1e293b" />
+              <rect x="812" y="528" width="66" height="13" fill="#9a3412" />
+              <g stroke="#7c2d12" stroke-width="2.5">
+                <line x1="815" y1="541" x2="815" y2="560" />
+                <line x1="832" y1="541" x2="832" y2="560" />
+                <line x1="848" y1="541" x2="848" y2="560" />
+                <line x1="865" y1="541" x2="865" y2="560" />
+                <line x1="878" y1="541" x2="878" y2="560" />
+                <line x1="810" y1="550" x2="882" y2="550" />
+              </g>
+              <rect class="map-btn-rect" data-default-fill="#dc2626" data-default-stroke="#fde047" x="655" y="562" width="228" height="44" rx="11" fill="#dc2626" stroke="#fde047" stroke-width="2.8" />
+              <text class="map-sub-text" data-default-text="🚨 必須CP(14:00-15:30)＆最終集合(16:00)" data-default-fill="#fde047" x="769" y="579" font-size="10" font-weight="900" fill="#fde047" text-anchor="middle">🚨 必須CP(14:00-15:30)＆最終集合(16:00)</text>
+              <text class="map-btn-text" data-default-text="＋ 清水寺（仁王門前・駐車場）" x="769" y="597" font-size="12" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 清水寺（仁王門前・駐車場）</text>
+            </g>
+
+            <!-- 【三十三間堂】 -->
+            <g data-map-spot="sanjusangendo" class="cursor-pointer" onclick="addSpotFromMap('sanjusangendo')" filter="url(#cardShadow)">
+              <polygon points="735,622 685,634 785,634" fill="#334155" />
+              <rect x="690" y="634" width="90" height="13" fill="#fef3c7" stroke="#92400e" stroke-width="1.5" />
+              <rect class="map-btn-rect" data-default-fill="#c2410c" x="672" y="649" width="126" height="24" rx="7" fill="#c2410c" />
+              <text class="map-btn-text" data-default-text="＋ 🙏 三十三間堂" x="735" y="665" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🙏 三十三間堂</text>
+            </g>
+
+            <!-- 【東福寺】 -->
+            <g data-map-spot="tofukuji" class="cursor-pointer" onclick="addSpotFromMap('tofukuji')" filter="url(#cardShadow)">
+              <circle cx="747" cy="696" r="9" fill="#ef4444" />
+              <circle cx="783" cy="696" r="9" fill="#f97316" />
+              <polygon points="765,686 741,698 789,698" fill="#334155" />
+              <rect x="747" y="698" width="36" height="10" fill="#92400e" />
+              <rect class="map-btn-rect" data-default-fill="#dc2626" x="703" y="711" width="124" height="22" rx="6" fill="#dc2626" />
+              <text class="map-btn-text" data-default-text="＋ 🍁 東福寺" x="765" y="726" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🍁 東福寺</text>
+            </g>
+
+            <!-- 【伏見稲荷大社】 -->
+            <g data-map-spot="fushimiinari" class="cursor-pointer" onclick="addSpotFromMap('fushimiinari')" filter="url(#cardShadow)">
+              <g fill="#ea580c" stroke="#9a3412" stroke-width="0.8">
+                <rect x="705" y="758" width="26" height="4" />
+                <rect x="709" y="762" width="4" height="18" />
+                <rect x="723" y="762" width="4" height="18" />
+
+                <rect x="715" y="762" width="28" height="4" />
+                <rect x="719" y="766" width="4" height="19" />
+                <rect x="735" y="766" width="4" height="19" />
+
+                <rect x="727" y="767" width="32" height="5" fill="#dc2626" />
+                <rect x="732" y="772" width="5" height="20" fill="#dc2626" />
+                <rect x="749" y="772" width="5" height="20" fill="#dc2626" />
+              </g>
+              <rect class="map-btn-rect" data-default-fill="#ea580c" x="652" y="794" width="174" height="26" rx="8" fill="#ea580c" stroke="#fed7aa" stroke-width="1.5" />
+              <text class="map-btn-text" data-default-text="＋ 🦊 伏見稲荷大社（千本鳥居）" x="739" y="811" font-size="11.5" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🦊 伏見稲荷大社（千本鳥居）</text>
+            </g>
+
+            <!-- 西本願寺・京都水族館 -->
+            <g data-map-spot="nishihonganji" class="cursor-pointer" onclick="addSpotFromMap('nishihonganji')" filter="url(#cardShadow)">
+              <polygon points="385,616 359,628 411,628" fill="#334155" />
+              <rect x="365" y="628" width="40" height="11" fill="#78350f" />
+              <rect class="map-btn-rect" data-default-fill="#92400e" x="331" y="641" width="108" height="22" rx="6" fill="#92400e" />
+              <text class="map-btn-text" data-default-text="＋ 🏯 西本願寺" x="385" y="656" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🏯 西本願寺</text>
+            </g>
+            <g data-map-spot="kyotoaquarium" class="cursor-pointer" onclick="addSpotFromMap('kyotoaquarium')" filter="url(#cardShadow)">
+              <circle cx="272" cy="614" r="11" fill="#0ea5e9" />
+              <path d="M266,614 Q272,607 279,614 Q272,619 266,614 Z" fill="#ffffff" />
+              <rect class="map-btn-rect" data-default-fill="#0369a1" x="214" y="628" width="114" height="23" rx="6" fill="#0369a1" />
+              <text class="map-btn-text" data-default-text="＋ 🐬 京都水族館" x="271" y="643" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🐬 京都水族館</text>
+            </g>
+
+            <!-- 【京都駅・京都タワー】 -->
+            <g data-map-spot="kyototower" class="cursor-pointer" onclick="addSpotFromMap('kyototower')" filter="url(#cardShadow)">
+              <rect x="494" y="654" width="22" height="13" rx="2" fill="#e2e8f0" stroke="#64748b" stroke-width="1" />
+              <polygon points="505,610 501,654 509,654" fill="#ffffff" stroke="#dc2626" stroke-width="1.5" />
+              <rect x="499" y="631" width="12" height="5" rx="2" fill="#dc2626" />
+              <line x1="505" y1="602" x2="505" y2="610" stroke="#dc2626" stroke-width="2" />
+              <rect class="map-btn-rect" data-default-fill="#0284c7" x="435" y="678" width="140" height="25" rx="7" fill="#0284c7" />
+              <text class="map-btn-text" data-default-text="＋ 🗼 京都駅・京都タワー" x="505" y="695" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 🗼 京都駅・京都タワー</text>
+            </g>
+
+            <!-- 【東寺】 -->
+            <g data-map-spot="toji" class="cursor-pointer" onclick="addSpotFromMap('toji')" filter="url(#cardShadow)">
+              <line x1="365" y1="712" x2="365" y2="722" stroke="#ca8a04" stroke-width="2.5" />
+              <polygon points="365,720 351,726 379,726" fill="#1e293b" />
+              <polygon points="365,728 349,734 381,734" fill="#334155" />
+              <polygon points="365,736 347,742 383,742" fill="#1e293b" />
+              <polygon points="365,744 345,750 385,750" fill="#334155" />
+              <polygon points="365,752 342,759 388,759" fill="#1e293b" />
+              <rect x="353" y="759" width="24" height="11" fill="#dc2626" />
+              <rect class="map-btn-rect" data-default-fill="#b45309" x="299" y="772" width="132" height="25" rx="7" fill="#b45309" />
+              <text class="map-btn-text" data-default-text="＋ 東寺（五重塔）" x="365" y="789" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle">＋ 東寺（五重塔）</text>
+            </g>
+
+            <!-- 10. 京都の名産品・お土産カード -->
+            <g transform="translate(442, 745)" filter="url(#cardShadow)">
+              <rect x="0" y="0" width="198" height="122" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.8" />
+              <text x="99" y="18" font-size="10.5" font-weight="900" fill="#92400e" text-anchor="middle">🎁 京都の名産品・お土産</text>
+              <text x="14" y="38" font-size="9.5" font-weight="bold" fill="#78350f">🔺 生八ツ橋（ニッキ・抹茶）</text>
+              <text x="14" y="56" font-size="9.5" font-weight="bold" fill="#15803d">🍵 宇治抹茶スイーツ・京ばあむ</text>
+              <text x="14" y="74" font-size="9.5" font-weight="bold" fill="#b45309">🥒 京漬物（千枚漬・すぐき）</text>
+              <text x="14" y="92" font-size="9.5" font-weight="bold" fill="#9d174d">👘 西陣織・清水焼・あぶらとり紙</text>
+              <text x="99" y="111" font-size="8.5" font-weight="bold" fill="#b45309" text-anchor="middle">※清水坂・新京極・京都駅で買えます</text>
+            </g>
+
+            <!-- 11. ジャンボタクシーイラスト（琵琶湖グランドホテルの左側に配置） -->
+            <g transform="translate(765, 198) scale(1.25)" filter="url(#cardShadow)">
+              <!-- ワクワク感あふれる装飾（音符♪♫・キラキラ星✨・舞い散る桜の花びら🌸） -->
+              <text x="-38" y="-17" font-size="12" font-weight="900" fill="#ec4899">♪</text>
+              <text x="31" y="-16" font-size="12" font-weight="900" fill="#f59e0b">♫</text>
+              <text x="-29" y="-29" font-size="8.5" font-weight="900" fill="#0ea5e9">♪</text>
+              <polygon points="-24,-31 -22.2,-26.5 -17.8,-24.8 -22.2,-23.1 -24,-18.6 -25.8,-23.1 -30.2,-24.8 -25.8,-26.5" fill="#facc15" stroke="#eab308" stroke-width="0.4" />
+              <polygon points="24,-30 25.5,-26.5 29,-25 25.5,-23.5 24,-20 22.5,-23.5 19,-25 22.5,-26.5" fill="#38bdf8" />
+              <polygon points="35,-6 36,-3.8 38.2,-2.8 36,-1.8 35,0.4 34,-1.8 31.8,-2.8 34,-3.8" fill="#facc15" />
+              <!-- 桜の花びら -->
+              <path d="M-36,-4 Q-32,-7 -29,-3 Q-32,0 -36,-4 Z" fill="#f472b6" />
+              <path d="M35,-12 Q39,-15 41,-10 Q37,-8 35,-12 Z" fill="#f9a8d4" />
+              <path d="M-40,5 Q-36,2 -34,6 Q-37,8 -40,5 Z" fill="#fbcfe8" />
+
+              <!-- 白い行灯（TAXI） -->
+              <rect x="-15" y="-27" width="30" height="12" rx="3" fill="#ffffff" stroke="#f59e0b" stroke-width="1.3" />
+              <text x="0" y="-18" font-size="8.5" font-weight="900" fill="#ea580c" text-anchor="middle" letter-spacing="0.5">TAXI</text>
+
+              <!-- タクシーの屋根・窓枠（黄色） -->
+              <path d="M-21,-3 L-16,-15 L17,-15 L22,-3 Z" fill="#facc15" stroke="#eab308" stroke-width="1.2" stroke-linejoin="round" />
+              <!-- 窓の奥（青空ブルー） -->
+              <rect x="-14" y="-12" width="12" height="9" rx="1.5" fill="#38bdf8" />
+              <rect x="2" y="-12" width="13" height="9" rx="1.5" fill="#38bdf8" />
+
+              <!-- 男子生徒の腕（左へ元気よく手を振る） -->
+              <path d="M-15,-4 L-27,-12" stroke="#16a34a" stroke-width="4.6" stroke-linecap="round" />
+              <circle cx="-28.5" cy="-13" r="3" fill="#fed7aa" stroke="#7c2d12" stroke-width="0.6" />
+
+              <!-- 男子生徒の顔（満面の笑顔・ほっぺピンク・黒髪） -->
+              <circle cx="-9" cy="-10" r="7.4" fill="#fed7aa" stroke="#7c2d12" stroke-width="0.9" />
+              <path d="M-16.4,-11 Q-15,-18.5 -9,-18.5 Q-3,-18.5 -1.6,-11 Q-5,-13.5 -9,-13 Q-13,-13.5 -16.4,-11 Z" fill="#1e293b" />
+              <!-- にっこり目（^ ^） -->
+              <path d="M-13.2,-10.5 Q-11.6,-12.8 -10,-10.5" fill="none" stroke="#1e293b" stroke-width="1.3" stroke-linecap="round" />
+              <path d="M-8,-10.5 Q-6.4,-12.8 -4.8,-10.5" fill="none" stroke="#1e293b" stroke-width="1.3" stroke-linecap="round" />
+              <!-- ほっぺ＆満面の笑顔の口 -->
+              <circle cx="-13.2" cy="-8.3" r="1.6" fill="#fb7185" opacity="0.9" />
+              <circle cx="-4.8" cy="-8.3" r="1.6" fill="#fb7185" opacity="0.9" />
+              <path d="M-12,-7.3 Q-9,-2.5 -6,-7.3 Z" fill="#e11d48" />
+
+              <!-- 女子生徒の腕（右へ元気よく手を振る） -->
+              <path d="M15,-4 L27,-11" stroke="#f472b6" stroke-width="4.6" stroke-linecap="round" />
+              <circle cx="28.5" cy="-12" r="3" fill="#fed7aa" stroke="#7c2d12" stroke-width="0.6" />
+
+              <!-- 女子生徒の顔（満面の笑顔・おかっぱヘア） -->
+              <path d="M2,-10 Q2,-18.5 9.5,-18.5 Q17,-18.5 17,-8 L16.5,-3 L2.5,-3 Z" fill="#1e293b" />
+              <circle cx="9.5" cy="-9.5" r="7" fill="#fed7aa" stroke="#7c2d12" stroke-width="0.9" />
+              <path d="M3,-11 Q8,-16 15.5,-10 Q12,-14 7,-13 Z" fill="#1e293b" />
+              <!-- 笑顔の目・ほっぺ・口 -->
+              <path d="M5.5,-10.2 Q7,-12.3 8.5,-10.2" fill="none" stroke="#1e293b" stroke-width="1.3" stroke-linecap="round" />
+              <path d="M10.5,-10.2 Q12,-12.3 13.5,-10.2" fill="none" stroke="#1e293b" stroke-width="1.3" stroke-linecap="round" />
+              <circle cx="5.4" cy="-7.8" r="1.6" fill="#fb7185" opacity="0.9" />
+              <circle cx="13.6" cy="-7.8" r="1.6" fill="#fb7185" opacity="0.9" />
+              <path d="M7,-6.8 Q9.5,-3 12,-6.8 Z" fill="#e11d48" />
+
+              <!-- タクシー車体下部（丸みのある黄色ボディ＋緑のライン） -->
+              <rect x="-27" y="-3" width="54" height="12" rx="4.5" fill="#facc15" stroke="#eab308" stroke-width="1.2" />
+              <!-- ヘッドライト＆サイドミラー＆ウインカー -->
+              <rect x="-26.5" y="0" width="4" height="5" rx="1.2" fill="#f97316" />
+              <ellipse cx="-14" cy="-3.5" rx="3.2" ry="2.2" fill="#f59e0b" />
+              <rect x="23" y="0" width="3.5" height="4.5" rx="1" fill="#f97316" />
+              <!-- 緑のストライプライン -->
+              <rect x="-20" y="1" width="41" height="3.8" rx="1.5" fill="#15803d" />
+              <!-- 黒いバンパー -->
+              <rect x="-28" y="7.5" width="56" height="3.5" rx="1.8" fill="#1e293b" />
+
+              <!-- タイヤ（黒＋白いホイール） -->
+              <circle cx="-14" cy="11" r="5.5" fill="#0f172a" />
+              <circle cx="-14" cy="11" r="2.3" fill="#ffffff" />
+              <circle cx="14" cy="11" r="5.5" fill="#0f172a" />
+              <circle cx="14" cy="11" r="2.3" fill="#ffffff" />
+
+              <!-- 可愛いバッジ風ラベル -->
+              <rect x="-45" y="18" width="90" height="13.5" rx="6.5" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.1" />
+              <text x="0" y="27.5" font-size="8.2" font-weight="900" fill="#92400e" text-anchor="middle">🚕 班別タクシー移動！</text>
+            </g>
+          </svg>
+        </div>
+        <div class="bg-white rounded-2xl border-2 border-sky-300 p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div class="text-xs sm:text-sm font-bold text-slate-700 flex-1 min-w-[240px]">
+            💡 <span class="font-black text-sky-900">効率よいルートのコツ：</span>
+            地図の上で同じ方角（例：「嵐山 → 金閣寺 → 二条城 → 清水寺」や「伏見稲荷 → 銀閣寺 → 祇園 → 清水寺」）を一筆書きのようにつなぐと、タクシー移動時間が短くなり見学時間をたっぷり確保できます！
+          </div>
+          <button type="button" onclick="closeKyotoMapModal()" class="w-full sm:w-auto bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:from-amber-500 hover:to-yellow-400 text-slate-950 border-2 border-amber-600 font-black px-7 py-3.5 rounded-2xl text-base sm:text-lg shadow-xl transition transform hover:scale-[1.02] flex items-center justify-center gap-2 ring-4 ring-amber-200/70 cursor-pointer">
+            <span class="text-xl">🏠</span>
+            <span>メイン画面へ</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ヘッダー -->
+  <header class="bg-gradient-to-r from-teal-700 via-emerald-600 to-teal-600 text-white shadow-md no-print">
+    <div class="max-w-[1366px] mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2 mb-1">
+          <span class="bg-white/20 backdrop-blur-sm text-white text-xs sm:text-sm font-bold px-3 py-0.5 rounded-full">
+            Chromebook対応・全行程タクシー行動専用
+          </span>
+          <span class="bg-amber-300 text-slate-900 text-xs sm:text-sm font-black px-3 py-0.5 rounded-full">
+            🚕 琵琶湖グランドホテル発 ➔ 清水寺集合
+          </span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-black tracking-tight">
+          修学旅行 タクシー班別行動ルート＆時間・予算チェッカー
+        </h1>
+      </div>
+
+      <!-- サンプルコース読み込み（プルダウン選択式） -->
+      <div class="flex items-center gap-2 bg-white/15 p-2 rounded-xl border border-white/25">
+        <label for="modelCourseSelect" class="text-xs sm:text-sm font-bold text-teal-50 pl-1 shrink-0">
+          🧭 モデルコース：
+        </label>
+        <select id="modelCourseSelect" onchange="handleModelCourseSelect(this)" class="px-3 py-1.5 text-xs sm:text-sm font-black bg-white text-teal-900 hover:bg-amber-50 rounded-lg transition shadow-sm cursor-pointer outline-none border-2 border-transparent focus:border-amber-300">
+          <option value="" selected>モデルコースを選択できます</option>
+          <option value="kyoto_classic">⛩️ 伏見稲荷・金閣寺・二条城 王道コース</option>
+          <option value="kyoto_arashiyama">🎋 嵐山竹林・銀閣寺・東山満喫コース</option>
+          <option value="kyoto_gourmet">🍡 錦市場食べ歩き＆祇園スイーツ巡りコース</option>
+          <option value="kyoto_history">🏯 幕末・歴史探訪（二条城・三十三間堂・東寺）コース</option>
+          <option value="kyoto_gokaku">📚 北野天満宮 合格祈願＆金閣・嵐山コース</option>
+          <option value="kyoto_higashiyama_walk">🌸 平安神宮・南禅寺水路閣・東山ゆったりコース</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <!-- 常時追従・リアルタイム時間＆16:00集合警告モニターバー -->
+  <div id="stickyTimeMonitorBar" class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md text-white border-b-4 border-teal-500 shadow-lg transition-all no-print">
+    <div class="max-w-[1366px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- 移動合計・滞在合計・総行動時間 -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="bg-slate-800 border border-slate-600 rounded-xl px-3.5 py-1.5 flex items-baseline gap-2">
+          <span class="text-xs sm:text-sm font-black text-sky-300">🚕 移動合計</span>
+          <span id="stickyTotalMoveTime" class="text-xl sm:text-2xl font-black text-white tracking-tight">10分</span>
+        </div>
+        <div class="bg-slate-800 border border-slate-600 rounded-xl px-3.5 py-1.5 flex items-baseline gap-2">
+          <span class="text-xs sm:text-sm font-black text-amber-300">🏛️ 滞在合計</span>
+          <span id="stickyTotalStayTime" class="text-xl sm:text-2xl font-black text-white tracking-tight">0分</span>
+        </div>
+        <div class="bg-slate-800 border border-slate-600 rounded-xl px-3.5 py-1.5 flex items-baseline gap-2">
+          <span class="text-xs sm:text-sm font-black text-emerald-300">🕒 合計時間</span>
+          <span id="stickyTotalAllTime" class="text-xl sm:text-2xl font-black text-emerald-300 tracking-tight">10分</span>
+          <span class="text-[11px] sm:text-xs font-bold text-slate-300">/ 420分(7時間)</span>
+        </div>
+      </div>
+
+      <!-- 清水寺最終集合予定＆16:00オーバー警告エリア -->
+      <div id="stickyGoalStatusBox" class="flex flex-wrap items-center gap-2.5 bg-emerald-900/80 border-2 border-emerald-400 rounded-xl px-4 py-1.5 transition-all">
+        <div class="flex items-baseline gap-2">
+          <span class="text-xs sm:text-sm font-black text-emerald-200">🏁 清水寺到着予定：</span>
+          <span id="stickyGoalArrivalTime" class="text-2xl sm:text-3xl font-black text-white tracking-tight">09:10</span>
+          <span class="text-xs font-bold text-emerald-200">（16:00出発）</span>
+        </div>
+        <span id="stickyGoalBadge" class="text-xs sm:text-sm font-black bg-emerald-500 text-slate-950 px-3 py-1 rounded-full">
+          ✔ 残り余裕 410分
+        </span>
+      </div>
+
+      <!-- 現在のルート順リアルタイム一覧 -->
+      <div class="w-full bg-slate-800/95 border border-slate-600/90 rounded-xl px-3.5 py-2 flex items-center gap-2 overflow-x-auto">
+        <span class="text-xs font-black text-amber-300 shrink-0" title="訪問地をドラッグして順番を入れ替えられます">🗺️ 現在のルート（ドラッグで順番変更可）：</span>
+        <div id="stickyRouteFlow" class="flex items-center gap-1.5 text-xs sm:text-sm font-black text-white whitespace-nowrap">
+          <span class="bg-blue-600 text-white px-2 py-0.5 rounded-md">宿</span>
+          <span class="text-slate-400">➔</span>
+          <span class="bg-emerald-600 text-white px-2 py-0.5 rounded-md">清水寺</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 16:00オーバー時の特大警告バナー -->
+    <div id="stickyOvertimeWarningBanner" class="hidden bg-rose-600 text-white px-4 py-2 text-center border-t-2 border-rose-300 animate-pulse">
+      <div class="max-w-[1366px] mx-auto flex flex-wrap items-center justify-center gap-2 text-sm sm:text-lg font-black">
+        <span class="text-xl sm:text-2xl">🚨⚠️</span>
+        <span id="stickyOvertimeWarningText">警告：最終集合（16:00清水寺出発）をオーバーしています！見学地や滞在時間を減らしてください！</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- メインコンテンツ（Chromebook横画面 1366px 最適化） -->
+  <main class="flex-1 max-w-[1366px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5 no-print">
+
+    <!-- 通知トースト -->
+    <div id="toastMessage" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-xl border border-slate-700 text-base font-bold flex items-center gap-2.5 transition-all">
+      <span class="text-emerald-400 text-xl">✔</span>
+      <span id="toastText">完了しました！</span>
+    </div>
+
+    <!-- 上段：班の基本設定＆リアルタイム判定ダッシュボード -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- 左（7/12）：STEP 1 班の情報・コース名・共通ルール -->
+      <section class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2.5">
+            <span class="flex items-center justify-center w-8 h-8 rounded-full bg-teal-600 text-white font-black text-sm">1</span>
+            <h2 class="text-lg sm:text-xl font-black text-slate-800">班の情報と共通ルール（全行程タクシー移動）</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="manualSavePlan()" class="text-sm sm:text-base font-black text-white bg-teal-600 hover:bg-teal-700 border-2 border-teal-600 px-4 py-2 rounded-2xl shadow-sm transition active:scale-95 flex items-center gap-1.5 cursor-pointer">
+              <span>💾</span> 保存
+            </button>
+            <button type="button" onclick="clearAllStops()" class="text-sm sm:text-base font-black text-rose-700 hover:text-white bg-rose-50 hover:bg-rose-600 border-2 border-rose-400 hover:border-rose-600 px-4 py-2 rounded-2xl shadow-sm transition active:scale-95 flex items-center gap-1.5 cursor-pointer">
+              <span>🔄</span> リセット
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- 学年・組・班・人数・予算 -->
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3.5 flex flex-col justify-between">
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">学年・クラス・班（選択式）</label>
+              <div class="grid grid-cols-3 gap-2">
+                <select id="gradeSelect" aria-label="学年" class="w-full px-2.5 py-2.5 text-base font-black bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none cursor-pointer">
+                  <option value="1">1年</option>
+                  <option value="2" selected>2年</option>
+                  <option value="3">3年</option>
+                </select>
+                <select id="classSelect" aria-label="組" class="w-full px-2.5 py-2.5 text-base font-black bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none cursor-pointer">
+                  <option value="1" selected>1組</option>
+                  <option value="2">2組</option>
+                  <option value="3">3組</option>
+                  <option value="4">4組</option>
+                  <option value="5">5組</option>
+                  <option value="6">6組</option>
+                  <option value="7">7組</option>
+                  <option value="8">8組</option>
+                  <option value="9">9組</option>
+                  <option value="11">11組</option>
+                </select>
+                <select id="hanSelect" aria-label="班" class="w-full px-2.5 py-2.5 text-base font-black bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none cursor-pointer">
+                  <option value="1" selected>1班</option>
+                  <option value="2">2班</option>
+                  <option value="3">3班</option>
+                  <option value="4">4班</option>
+                  <option value="5">5班</option>
+                  <option value="6">6班</option>
+                  <option value="7">7班</option>
+                  <option value="8">8班</option>
+                  <option value="9">9班</option>
+                  <option value="10">10班</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <div>
+                <label for="memberCountInput" class="block text-xs sm:text-sm font-bold text-slate-700 mb-1">班の人数</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="memberCountInput" type="number" min="1" max="15" value="6" class="w-full px-3 py-2.5 text-base font-black bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none text-center" />
+                  <span class="text-sm font-bold text-slate-700 shrink-0">名</span>
+                </div>
+              </div>
+              <div>
+                <label for="budgetPerPersonInput" class="block text-xs sm:text-sm font-bold text-slate-700 mb-1">1人上限予算(拝観料等)</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="budgetPerPersonInput" type="number" min="0" step="100" value="5000" class="w-full px-3 py-2.5 text-base font-black bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none text-center" />
+                  <span class="text-sm font-bold text-slate-700 shrink-0">円</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 出発地点・最終集合地点（全班固定） -->
+          <div class="bg-emerald-50/80 p-4 rounded-xl border-2 border-emerald-200 space-y-2.5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs sm:text-sm font-black text-blue-950">🚩 出発（09:00固定）</span>
+                <span class="text-[11px] font-black bg-blue-600 text-white px-2 py-0.5 rounded-full">全班固定</span>
+              </div>
+              <div class="bg-white px-3 py-2 rounded-xl border border-blue-200 flex items-center justify-between gap-2">
+                <div class="text-sm sm:text-base font-black text-slate-900">滋賀・琵琶湖グランドホテル</div>
+                <button type="button" onclick="openPlaceInGoogleMaps('琵琶湖グランドホテル')" class="shrink-0 text-[11px] font-black bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 px-2 py-1 rounded-lg transition cursor-pointer">
+                  📍 地図
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs sm:text-sm font-black text-emerald-950">🏁 最終集合（16:00出発厳守）</span>
+                <span class="text-[11px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full">全班固定</span>
+              </div>
+              <div class="bg-white px-3 py-2 rounded-xl border border-emerald-300 flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-sm sm:text-base font-black text-slate-900">📍 清水坂観光駐車場</div>
+                  <div class="text-[11px] font-bold text-slate-600">※清水寺バス駐車場（16:00出発）</div>
+                </div>
+                <button type="button" onclick="openPlaceInGoogleMaps('清水坂観光駐車場')" class="shrink-0 text-[11px] font-black bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-1 rounded-lg transition cursor-pointer">
+                  📍 地図
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 自分たちが作成したコース名（チェックポイント枠の上に大きく強調配置） -->
+          <div class="sm:col-span-2 bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 p-4 sm:p-5 rounded-2xl border-2 border-amber-400 shadow-md space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="courseNameInput" class="text-base sm:text-lg font-black text-amber-950 flex items-center gap-2">
+                <span class="text-xl sm:text-2xl">✨</span> 班のオリジナルコース名（自分たちでつけたテーマ名）
+              </label>
+              <span class="text-xs font-black bg-amber-500 text-slate-950 px-3 py-0.5 rounded-full shadow-sm">
+                PDF提出表・行程表タイトルに大きく反映！
+              </span>
+            </div>
+            <input id="courseNameInput" type="text" placeholder="例：歴史と抹茶スイーツ満喫！京都ワクワク制覇コース" class="w-full px-4 py-3 text-lg sm:text-xl font-black text-slate-900 bg-white border-2 border-amber-500 rounded-xl focus:border-teal-600 focus:ring-4 focus:ring-amber-300/60 outline-none shadow-inner" />
+          </div>
+
+          <!-- 必須チェックポイント（全班固定・赤強調） -->
+          <div class="sm:col-span-2 bg-rose-50 p-4 rounded-xl border-2 border-rose-400 space-y-2 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm sm:text-base font-black text-rose-900 flex items-center gap-1.5">
+                🚨 必須チェックポイント（行程に必ず入れること！）
+              </span>
+              <span class="text-xs font-black bg-rose-600 text-white px-3 py-0.5 rounded-full">
+                14:00 〜 15:30 通過必須
+              </span>
+            </div>
+            <div class="bg-white px-4 py-2.5 rounded-xl border-2 border-rose-300 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-base sm:text-lg font-black text-rose-800">📍 清水寺・仁王門（におうもん）前（📷 班写真撮影）</div>
+                <div class="text-xs sm:text-sm font-bold text-slate-700 mt-0.5">
+                  ※14:00〜15:30の間に仁王門前で先生のチェック＆班写真撮影をしてから清水寺を拝観・散策します
+                </div>
+              </div>
+              <button type="button" onclick="addCheckpointStop()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-black px-3.5 py-2 rounded-xl shadow-sm transition shrink-0 cursor-pointer">
+                ＋ 行程にチェックポイントを追加
+              </button>
+            </div>
+          </div>
+
+          <!-- 昼食スポット（生徒がネットで調べて自由入力） -->
+          <div class="sm:col-span-2 bg-orange-50 p-4 rounded-xl border-2 border-orange-300 space-y-2 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm sm:text-base font-black text-orange-950 flex items-center gap-1.5">
+                🍽️ 昼食場所（班でネット検索して決めたお店を入れよう！）
+              </span>
+              <span class="text-xs font-black bg-orange-500 text-white px-3 py-0.5 rounded-full">
+                11:00 〜 14:00 頃が目安
+              </span>
+            </div>
+            <div class="bg-white px-4 py-2.5 rounded-xl border border-orange-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs sm:text-sm font-bold text-slate-700">
+                訪問する見学地の近くで昼食をとるお店をネットで調べ、店名・滞在時間（約50〜60分）・昼食代を入力してください。
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" onclick="searchLunchOnline('京都市 ランチ おすすめ')" class="bg-white hover:bg-orange-100 text-orange-800 border-2 border-orange-400 text-xs sm:text-sm font-black px-3 py-2 rounded-xl transition cursor-pointer">
+                  🔍 ネットでランチ検索
+                </button>
+                <button type="button" onclick="addLunchStop()" class="bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-black px-3.5 py-2 rounded-xl shadow-sm transition cursor-pointer">
+                  ＋ 昼食スポットを追加
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右（5/12）：自動チェック判定ダッシュボード -->
+      <section class="lg:col-span-5 bg-white rounded-2xl shadow-md border-2 border-teal-500 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+          <h2 class="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
+            <span>📊</span> 計画の自動判定
+          </h2>
+          <span id="overallStatusBadge" class="text-xs sm:text-sm font-black px-3.5 py-1 rounded-full bg-rose-600 text-white shadow-sm">
+            🚨 要修正（仁王門チェックポイント未設定）
+          </span>
+        </div>
+
+        <div class="space-y-3">
+          <!-- 必須チェックポイント判定カード -->
+          <div id="checkpointCheckCard" class="rounded-xl p-4 border-2 bg-rose-50 border-rose-500 transition-all">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <span class="text-sm font-black text-rose-950">🚨 仁王門チェックポイント（14:00〜15:30）</span>
+              <span id="checkpointStatusTag" class="text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-rose-600 text-white">
+                ⚠️ 未登録（必ず入れてください）
+              </span>
+            </div>
+            <p id="checkpointAdviceText" class="text-xs sm:text-sm font-bold text-rose-900 mt-1.5 leading-relaxed">
+              行程の中に「清水寺・仁王門（におうもん）前」が入っていません！下の「🚨 仁王門チェックポイントを追加」から必ず入れてください。
+            </p>
+          </div>
+
+          <!-- 昼食スポット判定カード -->
+          <div id="lunchCheckCard" class="rounded-xl p-3.5 border-2 bg-orange-50/80 border-orange-300 transition-all">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm font-black text-orange-950">🍽️ 昼食場所の予定</span>
+              <span id="lunchStatusTag" class="text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-orange-500 text-white">
+                △ 未入力（昼食場所を入れよう）
+              </span>
+            </div>
+            <p id="lunchAdviceText" class="text-xs sm:text-sm font-bold text-orange-900 mt-1 leading-relaxed">
+              班でネットで調べた昼食場所を「🍽️ 昼食スポットを追加」から予定に入れてください。
+            </p>
+          </div>
+
+          <!-- 時間チェックカード -->
+          <div id="timeCheckCard" class="rounded-xl p-4 border-2 bg-emerald-50/80 border-emerald-300 transition-all">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <span class="text-sm font-black text-emerald-950">⏱️ 清水寺 集合時間＆合計時間チェック</span>
+              <span id="timeStatusTag" class="text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-emerald-600 text-white">
+                ✔ 余裕あり
+              </span>
+            </div>
+            <div class="flex items-baseline justify-between mt-2">
+              <div>
+                <span class="text-xs sm:text-sm font-bold text-slate-600 block">清水寺駐車場 到着予定</span>
+                <span id="estimatedArrivalDisplay" class="text-4xl font-black text-slate-900 tracking-tight">09:10</span>
+              </div>
+              <div class="text-right">
+                <span class="text-xs sm:text-sm font-bold text-slate-600 block">駐車場出発（門限）</span>
+                <span id="targetGoalDisplay" class="text-2xl font-black text-emerald-800">16:00</span>
+              </div>
+            </div>
+            <!-- 移動合計・滞在合計の大きな内訳ボックス -->
+            <div class="grid grid-cols-3 gap-2 mt-3 bg-white/95 p-2.5 rounded-xl border border-slate-200 text-center">
+              <div>
+                <span class="text-[11px] font-bold text-slate-500 block">🚕 移動合計</span>
+                <span id="dashTotalMoveTime" class="text-base sm:text-lg font-black text-sky-700">10分</span>
+              </div>
+              <div class="border-x border-slate-200">
+                <span class="text-[11px] font-bold text-slate-500 block">🏛️ 滞在合計</span>
+                <span id="dashTotalStayTime" class="text-base sm:text-lg font-black text-amber-700">0分</span>
+              </div>
+              <div>
+                <span class="text-[11px] font-bold text-slate-500 block">🕒 総行動時間</span>
+                <span id="dashTotalAllTime" class="text-base sm:text-lg font-black text-slate-900">10分</span>
+              </div>
+            </div>
+            <p id="timeAdviceText" class="text-xs sm:text-sm font-medium text-slate-700 mt-2.5 pt-2 border-t border-emerald-200/80 leading-relaxed">
+              16:00の出発より前に到着できる計画です。
+            </p>
+          </div>
+
+          <!-- 予算チェックカード -->
+          <div id="budgetCheckCard" class="rounded-xl p-4 border-2 bg-blue-50/70 border-blue-300 transition-all">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <span class="text-sm font-black text-blue-950">💴 1人あたりの拝観料・入場料チェック</span>
+              <span id="budgetStatusTag" class="text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-blue-600 text-white">
+                ✔ 予算内
+              </span>
+            </div>
+            <div class="flex items-baseline justify-between mt-2">
+              <div>
+                <span class="text-xs sm:text-sm font-bold text-slate-600 block">1人あたり拝観料・入場料合計</span>
+                <span id="totalCostPerPersonDisplay" class="text-4xl font-black text-slate-900 tracking-tight">0</span>
+                <span class="text-base font-black text-slate-700">円</span>
+              </div>
+              <div class="text-right">
+                <span class="text-xs sm:text-sm font-bold text-slate-600 block">拝観料上限予算</span>
+                <span id="budgetLimitDisplay" class="text-xl font-black text-slate-800">5,000円</span>
+                <span class="block text-xs font-bold text-slate-600">班全員計: <span id="groupTotalCostDisplay">0</span>円</span>
+              </div>
+            </div>
+            <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden mt-2.5">
+              <div id="budgetProgressBar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%;"></div>
+            </div>
+            <p class="text-[11px] font-bold text-slate-600 mt-2">
+              ※拝観料・入場料のみの合計です（昼食代は含みません）
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- STEP 2：見学地・昼食スポット追加エリア -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="flex items-center justify-center w-8 h-8 rounded-full bg-teal-600 text-white font-black text-sm">2</span>
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-slate-800">見学地・昼食スポットを行程に追加しよう！</h2>
+            <p class="text-xs sm:text-sm font-bold text-slate-500">「京都イラストマップ」から地図を見て選ぶか、下のエリア別一覧からタップで追加できます。</p>
+          </div>
+        </div>
+
+        <button type="button" onclick="openKyotoMapModal()" class="bg-gradient-to-r from-sky-500 to-teal-500 hover:from-sky-600 hover:to-teal-600 text-white text-sm sm:text-base font-black px-5 py-3 rounded-2xl shadow-md border-2 border-sky-700 transition transform hover:scale-[1.02] cursor-pointer flex items-center gap-2">
+          <span class="text-xl">🗺️</span>
+          <span>京都イラストマップを開いて選ぶ</span>
+        </button>
+      </div>
+
+      <!-- エリア絞り込みボタン -->
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <button type="button" data-cat="all" onclick="filterSpots('all')" class="spot-cat-btn px-4 py-3 rounded-xl text-sm sm:text-base font-black bg-teal-600 text-white shadow-md transition text-center cursor-pointer">
+          🏯 すべて表示
+        </button>
+        <button type="button" data-cat="fushimi" onclick="filterSpots('fushimi')" class="spot-cat-btn px-4 py-3 rounded-xl text-sm sm:text-base font-black bg-white text-slate-800 border-2 border-slate-200 hover:border-teal-500 transition text-center cursor-pointer">
+          🦊 伏見・京都駅・宇治
+        </button>
+        <button type="button" data-cat="higashiyama" onclick="filterSpots('higashiyama')" class="spot-cat-btn px-4 py-3 rounded-xl text-sm sm:text-base font-black bg-white text-slate-800 border-2 border-slate-200 hover:border-teal-500 transition text-center cursor-pointer">
+          🌸 東山・清水・祇園・醍醐
+        </button>
+        <button type="button" data-cat="kinkaku" onclick="filterSpots('kinkaku')" class="spot-cat-btn px-4 py-3 rounded-xl text-sm sm:text-base font-black bg-white text-slate-800 border-2 border-slate-200 hover:border-teal-500 transition text-center cursor-pointer">
+          ✨ 金閣寺・中心部
+        </button>
+        <button type="button" data-cat="arashiyama" onclick="filterSpots('arashiyama')" class="spot-cat-btn px-4 py-3 rounded-xl text-sm sm:text-base font-black bg-white text-slate-800 border-2 border-slate-200 hover:border-teal-500 transition text-center cursor-pointer">
+          🎋 嵐山・高雄エリア
+        </button>
+        <button type="button" data-cat="rakuhoku" onclick="filterSpots('rakuhoku')" class="spot-cat-btn px-4 py-3 rounded-xl text-sm sm:text-base font-black bg-white text-slate-800 border-2 border-slate-200 hover:border-teal-500 transition text-center cursor-pointer">
+          ⛰️ 鞍馬・貴船・大原・比叡
+        </button>
+      </div>
+
+      <!-- おすすめ見学地カードグリッド -->
+      <div id="recommendedSpotsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <!-- JSで動的に描画 -->
+      </div>
+
+      <!-- 自由入力（オリジナル見学地追加バー） -->
+      <div class="bg-slate-50 rounded-2xl p-4 border-2 border-slate-200 space-y-2.5">
+        <div class="text-sm sm:text-base font-black text-slate-800 flex items-center gap-1.5">
+          <span>✏️</span> 一覧にない施設・体験・お土産店を自由に追加する
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+          <div class="sm:col-span-5">
+            <label for="customSpotName" class="block text-xs font-bold text-slate-600 mb-1">施設・スポット名</label>
+            <input id="customSpotName" type="text" placeholder="例：京都水族館 / 八ツ橋づくり体験" class="w-full px-3 py-2 text-sm sm:text-base font-bold bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="customSpotStay" class="block text-xs font-bold text-slate-600 mb-1">滞在時間(分)</label>
+            <input id="customSpotStay" type="number" min="5" step="5" value="45" class="w-full px-3 py-2 text-sm sm:text-base font-black bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none text-center" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="customSpotFee" class="block text-xs font-bold text-slate-600 mb-1">1人費用(円)</label>
+            <input id="customSpotFee" type="number" min="0" step="50" value="0" class="w-full px-3 py-2 text-sm sm:text-base font-black bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none text-center" />
+          </div>
+          <div class="sm:col-span-3">
+            <button type="button" onclick="addCustomSpot()" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-sm sm:text-base font-black py-2.5 px-4 rounded-xl shadow-sm transition cursor-pointer">
+              ＋ 自由スポットを追加
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3：行程タイムライン＆提出用PDF作成 -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="flex items-center justify-center w-8 h-8 rounded-full bg-teal-600 text-white font-black text-sm">3</span>
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-slate-800">班の行動予定表（タイムライン＆時間・費用調整）</h2>
+            <p class="text-xs sm:text-sm font-bold text-slate-500">移動時間・滞在時間・順番を自由に調整できます（変更すると上の時刻も自動計算されます）。</p>
+          </div>
+        </div>
+
+        <!-- 提出用PDF・データ保存/読込・テキストコピーボタン -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openCleanPdfPreviewModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-black px-4 py-2.5 rounded-xl shadow-md transition cursor-pointer flex items-center gap-1.5">
+            <span>📄</span> 提出用A4 PDF作成・印刷
+          </button>
+          <button type="button" onclick="copyPlanForSubmission()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs sm:text-sm font-black px-3.5 py-2.5 rounded-xl transition cursor-pointer">
+            📋 テキストコピー
+          </button>
+          <button type="button" onclick="exportPlanJson()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs sm:text-sm font-black px-3.5 py-2.5 rounded-xl transition cursor-pointer">
+            💾 データを保存(.json)
+          </button>
+          <label class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs sm:text-sm font-black px-3.5 py-2.5 rounded-xl transition cursor-pointer">
+            📂 読込
+            <input type="file" accept=".json" onchange="importPlanJson(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- 行程タイムライン描画エリア -->
+      <div id="itineraryTimelineContainer" class="space-y-2.5">
+        <!-- JSで動的に描画 -->
+      </div>
+    </section>
+
+    <!-- コース作成後の最終チェック（Google Maps最終確認エリア：行程表とは独立した枠） -->
+    <section class="bg-gradient-to-r from-blue-50 via-indigo-50 to-sky-50 rounded-2xl p-5 border-2 border-blue-400 shadow-md">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-1.5 bg-blue-600 text-white text-xs sm:text-sm font-black px-3 py-0.5 rounded-full mb-1.5">
+            <span>✔</span> コース作成後の最終チェック
+          </div>
+          <h3 class="text-base sm:text-lg font-black text-slate-900">
+            自分たちが選んだコースを Google Maps で最終確認しよう！
+          </h3>
+          <p class="text-xs sm:text-sm font-bold text-slate-600 mt-0.5">
+            「琵琶湖グランドホテル ➔ 選んだ全スポット ➔ 清水坂観光駐車場」のルートを地図で確認できます。
+          </p>
+        </div>
+
+        <button type="button" onclick="openFullRouteInGoogleMaps()" class="w-full sm:w-auto shrink-0 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm sm:text-base font-black px-6 py-3.5 rounded-xl shadow-md border-2 border-blue-800 transition transform hover:scale-[1.02] flex items-center justify-center gap-2 cursor-pointer">
+          <span class="text-lg">🗺️</span>
+          <span>Google Mapsに表示</span>
+          <span class="text-xs bg-white/20 px-1.5 py-0.5 rounded">↗</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 生徒向け：作成データの保存セクション（メイン画面一番下・独立した枠） -->
+    <section class="bg-gradient-to-r from-teal-50 via-emerald-50 to-teal-50 rounded-2xl p-5 sm:p-6 border-2 border-teal-500 shadow-md">
+      <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="space-y-1.5 text-center md:text-left">
+          <div class="inline-flex items-center gap-1.5 bg-rose-600 text-white text-xs sm:text-sm font-black px-3 py-1 rounded-full shadow-sm">
+            <span>⚠️</span> 作業を終える前に必ず押してください！
+          </div>
+          <h3 class="text-lg sm:text-xl font-black text-slate-900">
+            作成したコースを「保存」して次回の授業に備えよう！
+          </h3>
+          <p class="text-xs sm:text-sm font-bold text-slate-700 leading-relaxed">
+            💡 <strong>同じ端末（自分のChromebook）</strong>で開けば、次回も続きから見たり編集したりすることができます。<br class="hidden sm:inline" />
+            別の日や別の端末でも確実に残したい場合は、右の「PDF作成・保存」や上部の「データを保存(.json)」もあわせて活用しよう！
+          </p>
+        </div>
+
+        <div class="w-full md:w-auto shrink-0 flex flex-col sm:flex-row items-center gap-3">
+          <button type="button" onclick="manualSavePlan()" class="w-full sm:w-auto bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-600 hover:from-teal-700 hover:to-emerald-700 text-white text-lg sm:text-xl font-black px-7 py-4 rounded-2xl shadow-xl border-2 border-teal-800 transition transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2.5 ring-4 ring-teal-200/80 cursor-pointer">
+            <span class="text-2xl">💾</span>
+            <span>コースを保存する</span>
+          </button>
+          <button type="button" onclick="openCleanPdfPreviewModal()" class="w-full sm:w-auto bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-600 hover:from-indigo-700 hover:to-blue-700 text-white text-lg sm:text-xl font-black px-7 py-4 rounded-2xl shadow-xl border-2 border-indigo-800 transition transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2.5 ring-4 ring-indigo-200/80 cursor-pointer">
+            <span class="text-2xl">📄</span>
+            <span>PDF作成・保存</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-xs text-center py-4 mt-8 no-print">
+    修学旅行 ジャンボタクシー班別行動ルート＆時間・予算チェッカー ｜ 入力内容はブラウザに自動保存されます
+  </footer>
+
+  <script>
+    // =========================================================
+    // 1. おすすめ京都見学地マスターデータ
+    // =========================================================
+    const FIXED_LOCATIONS = {
+      hotel: { name: '琵琶湖グランドホテル', lat: 35.0956, lng: 135.8878 },
+      kiyomizu_niomon: { name: '清水寺・仁王門', lat: 34.9949, lng: 135.7832 },
+      goal: { name: '清水坂観光駐車場', lat: 34.9942, lng: 135.7805 }
+    };
+
+    const RECOMMENDED_SPOTS = [
+      {
+        id: 'fushimiinari',
+        name: '伏見稲荷大社（千本鳥居）',
+        category: 'fushimi',
+        areaLabel: '伏見・京都駅周辺',
+        lat: 34.9671, lng: 135.7727,
+        defaultStay: 50,
+        defaultFee: 0,
+        desc: '朱色の千本鳥居が圧巻！参拝無料でお土産屋さんも充実。'
+      },
+      {
+        id: 'kinkakuji',
+        name: '金閣寺（鹿苑寺）',
+        category: 'kinkaku',
+        areaLabel: '金閣寺・中心部',
+        lat: 35.0394, lng: 135.7292,
+        defaultStay: 45,
+        defaultFee: 500,
+        desc: '鏡湖池に映る金色の舎利殿は京都修学旅行の定番！'
+      },
+      {
+        id: 'nijojo',
+        name: '二条城（二の丸御殿）',
+        category: 'kinkaku',
+        areaLabel: '金閣寺・中心部',
+        lat: 35.0142, lng: 135.7482,
+        defaultStay: 50,
+        defaultFee: 800,
+        desc: '大政奉還の舞台。歩くと鳴る「鶯張り」の廊下を体験しよう。'
+      },
+      {
+        id: 'arashiyama_togetsukyo',
+        name: '嵐山（渡月橋・竹林の小径）',
+        category: 'arashiyama',
+        areaLabel: '嵐山エリア',
+        lat: 35.0128, lng: 135.6777,
+        defaultStay: 60,
+        defaultFee: 0,
+        desc: '渡月橋からの絶景と幻想的な竹林の小径を散策。食べ歩きも人気！'
+      },
+      {
+        id: 'tenryuji',
+        name: '天龍寺（世界遺産・庭園）',
+        category: 'arashiyama',
+        areaLabel: '嵐山エリア',
+        lat: 35.0157, lng: 135.6746,
+        defaultStay: 45,
+        defaultFee: 500,
+        desc: '嵐山を借景にした曹源池庭園と天井の雲龍図が見どころ。'
+      },
+      {
+        id: 'arashiyama_kimono',
+        name: '嵐山キモノフォレスト',
+        category: 'arashiyama',
+        areaLabel: '嵐山エリア',
+        lat: 35.0151, lng: 135.6776,
+        defaultStay: 25,
+        defaultFee: 0,
+        desc: '京友禅のポールが並ぶフォトスポット。渡月橋のすぐ近く。'
+      },
+      {
+        id: 'ginkakuji',
+        name: '銀閣寺（慈照寺）',
+        category: 'higashiyama',
+        areaLabel: '東山・清水・祇園',
+        lat: 35.0270, lng: 135.7982,
+        defaultStay: 45,
+        defaultFee: 500,
+        desc: 'わび・さびの東山文化を代表する名刹。参道の抹茶スイーツも人気。'
+      },
+      {
+        id: 'nanzenji',
+        name: '南禅寺（水路閣）',
+        category: 'higashiyama',
+        areaLabel: '東山・清水・祇園',
+        lat: 35.0112, lng: 135.7942,
+        defaultStay: 40,
+        defaultFee: 0,
+        desc: 'レンガ造りのアーチ橋「水路閣」は写真撮影に大人気のスポット。'
+      },
+      {
+        id: 'heianjingu',
+        name: '平安神宮',
+        category: 'higashiyama',
+        areaLabel: '東山・清水・祇園',
+        lat: 35.0159, lng: 135.7824,
+        defaultStay: 35,
+        defaultFee: 0,
+        desc: '鮮やかな朱色の大鳥居と応天門が印象的。境内は参拝無料。'
+      },
+      {
+        id: 'yasaka_gion',
+        name: '八坂神社・祇園（花見小路）',
+        category: 'higashiyama',
+        areaLabel: '東山・清水・祇園',
+        lat: 35.0037, lng: 135.7786,
+        defaultStay: 45,
+        defaultFee: 0,
+        desc: '京都らしい石畳の街並み。清水寺方面へそのまま向かいやすい！'
+      },
+      {
+        id: 'nishiki',
+        name: '錦市場・新京極商店街',
+        category: 'kinkaku',
+        areaLabel: '金閣寺・中心部',
+        lat: 35.0050, lng: 135.7649,
+        defaultStay: 50,
+        defaultFee: 0,
+        desc: '「京の台所」でお土産探しや軽食を楽しむのに最適。'
+      },
+      {
+        id: 'kitanotenmangu',
+        name: '北野天満宮',
+        category: 'kinkaku',
+        areaLabel: '金閣寺・中心部',
+        lat: 35.0310, lng: 135.7351,
+        defaultStay: 35,
+        defaultFee: 0,
+        desc: '学問の神様・菅原道真公を祀る神社。合格祈願のお守りが人気。'
+      },
+      {
+        id: 'sanjusangendo',
+        name: '三十三間堂',
+        category: 'fushimi',
+        areaLabel: '伏見・京都駅周辺',
+        lat: 34.9879, lng: 135.7717,
+        defaultStay: 40,
+        defaultFee: 600,
+        desc: '1,001体の千手観音立像が並ぶ圧巻の空間。清水寺から車で約10分。'
+      },
+      {
+        id: 'toji',
+        name: '東寺（五重塔）',
+        category: 'fushimi',
+        areaLabel: '伏見・京都駅周辺',
+        lat: 34.9806, lng: 135.7478,
+        defaultStay: 40,
+        defaultFee: 500,
+        desc: '日本一高い木造塔（高さ約55m）は京都のシンボル！'
+      },
+      {
+        id: 'kyototower',
+        name: '京都駅ビル・京都タワー展望室',
+        category: 'fushimi',
+        areaLabel: '伏見・京都駅周辺',
+        lat: 34.9876, lng: 135.7593,
+        defaultStay: 45,
+        defaultFee: 900,
+        desc: '地上100mから京都市内を一望！お土産購入にも便利。'
+      },
+      {
+        id: 'ryoanji',
+        name: '龍安寺（石庭）',
+        category: 'kinkaku',
+        areaLabel: '金閣寺・中心部',
+        lat: 35.0345, lng: 135.7183,
+        defaultStay: 40,
+        defaultFee: 600,
+        desc: '15個の石が配置された世界遺産の枯山水庭園（石庭）が見どころ。'
+      },
+      {
+        id: 'seimeijinja',
+        name: '晴明神社',
+        category: 'kinkaku',
+        areaLabel: '金閣寺・中心部',
+        lat: 35.0279, lng: 135.7511,
+        defaultStay: 30,
+        defaultFee: 0,
+        desc: '陰陽師・安倍晴明公を祀る神社。五芒星のお守りや厄除け桃が人気！'
+      },
+      {
+        id: 'shimogamojinja',
+        name: '下鴨神社（糺の森）',
+        category: 'higashiyama',
+        areaLabel: '東山・清水・祇園',
+        lat: 35.0391, lng: 135.7730,
+        defaultStay: 40,
+        defaultFee: 0,
+        desc: '世界遺産・糺の森に囲まれた古社。縁結びの相生社や水みくじも有名。'
+      },
+      {
+        id: 'kamigamojinja',
+        name: '上賀茂神社（賀茂別雷神社）',
+        category: 'kinkaku',
+        areaLabel: '金閣寺・中心部',
+        lat: 35.0604, lng: 135.7525,
+        defaultStay: 40,
+        defaultFee: 0,
+        desc: '京都最古の神社の一つで世界遺産。美しい立砂と広大な境内を散策しよう。'
+      },
+      {
+        id: 'tofukuji',
+        name: '東福寺',
+        category: 'fushimi',
+        areaLabel: '伏見・京都駅周辺',
+        lat: 34.9762, lng: 135.7739,
+        defaultStay: 45,
+        defaultFee: 600,
+        desc: '通天橋からの絶景と、市松模様の苔庭「本坊庭園」が有名な禅寺。'
+      },
+      {
+        id: 'byodoin',
+        name: '平等院鳳凰堂（宇治）',
+        category: 'fushimi',
+        areaLabel: '伏見・京都駅周辺',
+        lat: 34.8893, lng: 135.8077,
+        defaultStay: 50,
+        defaultFee: 700,
+        desc: '10円玉の表に描かれた世界遺産！参道の宇治抹茶スイーツも大人気。'
+      },
+      {
+        id: 'uzumasa',
+        name: '東映太秦映画村',
+        category: 'arashiyama',
+        areaLabel: '嵐山エリア',
+        lat: 35.0161, lng: 135.7082,
+        defaultStay: 75,
+        defaultFee: 2400,
+        desc: '江戸の町並みを再現した体験型テーマパーク！忍者体験や写真撮影に最適。'
+      },
+      {
+        id: 'kifunejinja',
+        name: '貴船神社',
+        category: 'rakuhoku',
+        areaLabel: '鞍馬・貴船・大原・比叡',
+        lat: 35.1217, lng: 135.7629,
+        defaultStay: 40,
+        defaultFee: 0,
+        desc: '赤い春日灯籠が並ぶ参道と、水に浮かべる「水占みくじ」が大人気！'
+      },
+      {
+        id: 'kuramadera',
+        name: '鞍馬寺',
+        category: 'rakuhoku',
+        areaLabel: '鞍馬・貴船・大原・比叡',
+        lat: 35.1180, lng: 135.7707,
+        defaultStay: 50,
+        defaultFee: 500,
+        desc: '牛若丸（源義経）修行の地・鞍馬山にある古刹。天狗の伝説でも有名。'
+      },
+      {
+        id: 'sanzenin',
+        name: '大原・三千院',
+        category: 'rakuhoku',
+        areaLabel: '鞍馬・貴船・大原・比叡',
+        lat: 35.1197, lng: 135.8348,
+        defaultStay: 45,
+        defaultFee: 700,
+        desc: '美しい苔庭に佇む「わらべ地蔵」が愛らしい大原の代表的な天台宗寺院。'
+      },
+      {
+        id: 'enryakuji',
+        name: '比叡山延暦寺',
+        category: 'rakuhoku',
+        areaLabel: '鞍馬・貴船・大原・比叡',
+        lat: 35.0704, lng: 135.8411,
+        defaultStay: 60,
+        defaultFee: 1000,
+        desc: '伝教大師・最澄が開いた日本仏教の母山（世界遺産）。琵琶湖の絶景も一望！'
+      },
+      {
+        id: 'kozanji',
+        name: '高山寺（鳥獣戯画）',
+        category: 'arashiyama',
+        areaLabel: '嵐山・高雄エリア',
+        lat: 35.0604, lng: 135.6787,
+        defaultStay: 40,
+        defaultFee: 1000,
+        desc: '国宝「鳥獣人物戯画」が伝わる世界遺産。日本最古の茶園もあります。'
+      },
+      {
+        id: 'jingoji',
+        name: '神護寺（かわらけ投げ）',
+        category: 'arashiyama',
+        areaLabel: '嵐山・高雄エリア',
+        lat: 35.0548, lng: 135.6708,
+        defaultStay: 45,
+        defaultFee: 800,
+        desc: '清滝川の渓谷に向かって素焼きの皿を投げる「かわらけ投げ」発祥のお寺！'
+      },
+      {
+        id: 'daigoji',
+        name: '醍醐寺（世界遺産）',
+        category: 'higashiyama',
+        areaLabel: '東山・清水・祇園・醍醐',
+        lat: 34.9510, lng: 135.8213,
+        defaultStay: 50,
+        defaultFee: 1000,
+        desc: '豊臣秀吉「醍醐の花見」で有名な世界遺産。京都最古の木造建築・五重塔は必見。'
+      },
+      {
+        id: 'nishihonganji',
+        name: '西本願寺',
+        category: 'fushimi',
+        areaLabel: '伏見・京都駅・宇治',
+        lat: 34.9914, lng: 135.7517,
+        defaultStay: 35,
+        defaultFee: 0,
+        desc: '国宝の御影堂・阿弥陀堂や豪華な唐門が見どころの世界遺産（参拝無料）。'
+      },
+      {
+        id: 'kyotogyoen',
+        name: '京都御苑（京都御所）',
+        category: 'kinkaku',
+        areaLabel: '金閣寺・中心部',
+        lat: 35.0254, lng: 135.7621,
+        defaultStay: 45,
+        defaultFee: 0,
+        desc: '歴代天皇が住まわれた京都御所と広大な緑の庭園を散策（参観無料）。'
+      },
+      {
+        id: 'kyotoaquarium',
+        name: '京都水族館',
+        category: 'fushimi',
+        areaLabel: '伏見・京都駅・宇治',
+        lat: 34.9875, lng: 135.7475,
+        defaultStay: 65,
+        defaultFee: 2400,
+        desc: '国の特別天然記念物オオサンショウウオやイルカパフォーマンスが大人気！'
+      }
+    ];
+
+    // エリア間の目安タクシー移動時間（分）
+    const AREA_TRAVEL_MATRIX = {
+      hotel:       { fushimi: 35, higashiyama: 35, kinkaku: 45, arashiyama: 55, rakuhoku: 45, checkpoint: 40, custom: 40 },
+      fushimi:     { fushimi: 15, higashiyama: 20, kinkaku: 30, arashiyama: 35, rakuhoku: 50, checkpoint: 18, custom: 20 },
+      higashiyama: { fushimi: 20, higashiyama: 15, kinkaku: 25, arashiyama: 35, rakuhoku: 40, checkpoint: 15, custom: 20 },
+      kinkaku:     { fushimi: 30, higashiyama: 25, kinkaku: 15, arashiyama: 20, rakuhoku: 35, checkpoint: 25, custom: 20 },
+      arashiyama:  { fushimi: 35, higashiyama: 35, kinkaku: 20, arashiyama: 15, rakuhoku: 45, checkpoint: 35, custom: 30 },
+      rakuhoku:    { fushimi: 50, higashiyama: 40, kinkaku: 35, arashiyama: 45, rakuhoku: 25, checkpoint: 45, custom: 40 },
+      checkpoint:  { fushimi: 20, higashiyama: 15, kinkaku: 25, arashiyama: 35, rakuhoku: 45, checkpoint: 10, custom: 20 },
+      custom:      { fushimi: 20, higashiyama: 20, kinkaku: 20, arashiyama: 30, rakuhoku: 40, checkpoint: 20, custom: 20 }
+    };
+
+    // =========================================================
+    // 2. アプリ状態（State）
+    // =========================================================
+    let currentCategoryFilter = 'all';
+
+    let appState = {
+      grade: '2',
+      classNum: '1',
+      hanNum: '1',
+      memberCount: 6,
+      budgetPerPerson: 5000,
+      courseName: '',
+      stops: [],
+      finalMoveMinutes: 10 // 最後のスポットから清水寺バス駐車場までの移動時間（分）
+    };
+
+    const STORAGE_KEY = 'kyoto_taxi_planner_v2';
+
+    // =========================================================
+    // 3. 初期化＆ローカルストレージ保存・復元
+    // =========================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStateFromStorage();
+      bindFormEvents();
+      renderRecommendedSpots();
+      recalculateAndRenderAll();
+    });
+
+    function loadStateFromStorage() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          appState = { ...appState, ...parsed };
+        }
+      } catch (e) {
+        console.warn('保存データの読み込みに失敗しました:', e);
+      }
+
+      // フォーム要素へ反映
+      document.getElementById('gradeSelect').value = appState.grade || '2';
+      document.getElementById('classSelect').value = appState.classNum || '1';
+      document.getElementById('hanSelect').value = appState.hanNum || '1';
+      document.getElementById('memberCountInput').value = appState.memberCount || 6;
+      document.getElementById('budgetPerPersonInput').value = appState.budgetPerPerson ?? 5000;
+      document.getElementById('courseNameInput').value = appState.courseName || '';
+    }
+
+    function saveStateToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('保存に失敗しました:', e);
+      }
+    }
+
+    function manualSavePlan() {
+      saveStateToStorage();
+      showToast('💾 作成したコースを保存しました！翌日も同じ端末で続きから始められます');
+    }
+
+    function bindFormEvents() {
+      document.getElementById('gradeSelect').addEventListener('change', (e) => {
+        appState.grade = e.target.value;
+        recalculateAndRenderAll();
+      });
+      document.getElementById('classSelect').addEventListener('change', (e) => {
+        appState.classNum = e.target.value;
+        recalculateAndRenderAll();
+      });
+      document.getElementById('hanSelect').addEventListener('change', (e) => {
+        appState.hanNum = e.target.value;
+        recalculateAndRenderAll();
+      });
+      document.getElementById('memberCountInput').addEventListener('input', (e) => {
+        appState.memberCount = Math.max(1, parseInt(e.target.value, 10) || 1);
+        recalculateAndRenderAll();
+      });
+      document.getElementById('budgetPerPersonInput').addEventListener('input', (e) => {
+        appState.budgetPerPerson = Math.max(0, parseInt(e.target.value, 10) || 0);
+        recalculateAndRenderAll();
+      });
+      document.getElementById('courseNameInput').addEventListener('input', (e) => {
+        appState.courseName = e.target.value;
+        saveStateToStorage();
+      });
+    }
+
+    // =========================================================
+    // 4. スポット追加・編集・並べ替え・削除
+    // =========================================================
+    function estimateMoveTime(prevCategory, nextCategory) {
+      const from = prevCategory || 'hotel';
+      const to = nextCategory || 'custom';
+      return (AREA_TRAVEL_MATRIX[from] && AREA_TRAVEL_MATRIX[from][to]) || 25;
+    }
+
+    function addRecommendedSpot(spotId) {
+      const spot = RECOMMENDED_SPOTS.find(s => s.id === spotId);
+      if (!spot) return;
+
+      // すでに行程に入っている場合は取り消し（削除）するトグル動作
+      const existingIndex = appState.stops.findIndex(s => s.spotId === spotId);
+      if (existingIndex !== -1) {
+        const removed = appState.stops.splice(existingIndex, 1)[0];
+        recalculateAndRenderAll();
+        showToast(`「${removed.name}」をルートから取り消しました`);
+        return;
+      }
+
+      const prevCat = appState.stops.length > 0
+        ? appState.stops[appState.stops.length - 1].category
+        : 'hotel';
+
+      appState.stops.push({
+        uid: 'stop_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        spotId: spot.id,
+        type: 'spot', // 'spot' | 'lunch' | 'checkpoint'
+        category: spot.category,
+        name: spot.name,
+        moveMinutes: estimateMoveTime(prevCat, spot.category),
+        stayMinutes: spot.defaultStay,
+        feePerPerson: spot.defaultFee,
+        memo: ''
+      });
+
+      recalculateAndRenderAll();
+      showToast(`「${spot.name}」をルートに追加しました！`);
+    }
+
+    function addSpotFromMap(spotId) {
+      addRecommendedSpot(spotId);
+    }
+
+    function addCustomSpot() {
+      const nameInput = document.getElementById('customSpotName');
+      const stayInput = document.getElementById('customSpotStay');
+      const feeInput = document.getElementById('customSpotFee');
+
+      const name = nameInput.value.trim();
+      if (!name) {
+        showToast('施設・スポット名を入力してください！');
+        nameInput.focus();
+        return;
+      }
+
+      const prevCat = appState.stops.length > 0
+        ? appState.stops[appState.stops.length - 1].category
+        : 'hotel';
+
+      appState.stops.push({
+        uid: 'stop_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        spotId: null,
+        type: 'spot',
+        category: 'custom',
+        name: name,
+        moveMinutes: estimateMoveTime(prevCat, 'custom'),
+        stayMinutes: Math.max(5, parseInt(stayInput.value, 10) || 45),
+        feePerPerson: Math.max(0, parseInt(feeInput.value, 10) || 0),
+        memo: ''
+      });
+
+      nameInput.value = '';
+      recalculateAndRenderAll();
+      showToast(`「${name}」を追加しました！`);
+    }
+
+    function addLunchStop() {
+      const prevCat = appState.stops.length > 0
+        ? appState.stops[appState.stops.length - 1].category
+        : 'hotel';
+
+      appState.stops.push({
+        uid: 'lunch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        spotId: null,
+        type: 'lunch',
+        category: prevCat,
+        name: '昼食（店名を入力してください）',
+        address: '',
+        moveMinutes: 10,
+        stayMinutes: 55,
+        feePerPerson: 1500,
+        memo: '班で調べたランチ店'
+      });
+
+      recalculateAndRenderAll();
+      showToast('🍽️ 昼食スポットを追加しました！店名と住所を入力してください');
+    }
+
+    function addCheckpointStop() {
+      const alreadyExists = appState.stops.some(s => s.type === 'checkpoint');
+      if (alreadyExists) {
+        showToast('🚨 清水寺・仁王門チェックポイントはすでに行程に入っています！');
+        return;
+      }
+
+      const prevCat = appState.stops.length > 0
+        ? appState.stops[appState.stops.length - 1].category
+        : 'hotel';
+
+      appState.stops.push({
+        uid: 'cp_' + Date.now(),
+        spotId: 'kiyomizu_niomon',
+        type: 'checkpoint',
+        category: 'checkpoint',
+        name: '清水寺・仁王門前（先生チェック・班写真撮影）＆清水寺拝観',
+        moveMinutes: estimateMoveTime(prevCat, 'checkpoint'),
+        stayMinutes: 60,
+        feePerPerson: 500,
+        memo: '14:00〜15:30の間に仁王門前で先生チェック＆班写真撮影'
+      });
+      appState.finalMoveMinutes = 10;
+
+      recalculateAndRenderAll();
+      showToast('🚨 必須チェックポイント「清水寺・仁王門前」を追加しました！');
+    }
+
+    function updateStopField(index, field, value) {
+      if (!appState.stops[index]) return;
+      if (field === 'moveMinutes' || field === 'stayMinutes' || field === 'feePerPerson') {
+        appState.stops[index][field] = Math.max(0, parseInt(value, 10) || 0);
+      } else {
+        appState.stops[index][field] = value;
+      }
+      recalculateAndRenderAll();
+
+      // 昼食スポットの「店名」または「住所」が変更された場合は自動で移動時間を計算
+      if (appState.stops[index].type === 'lunch' && (field === 'address' || field === 'name')) {
+        calculateLunchTaxiTime(index, true);
+      }
+    }
+
+    function updateFinalMoveMinutes(value) {
+      appState.finalMoveMinutes = Math.max(0, parseInt(value, 10) || 0);
+      recalculateAndRenderAll();
+    }
+
+    function moveStop(index, direction) {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= appState.stops.length) return;
+      const temp = appState.stops[index];
+      appState.stops[index] = appState.stops[targetIndex];
+      appState.stops[targetIndex] = temp;
+      recalculateAndRenderAll();
+    }
+
+    let draggedRouteIndex = null;
+
+    function handleRouteDragStart(event, index) {
+      draggedRouteIndex = index;
+      event.dataTransfer.effectAllowed = 'move';
+      event.currentTarget.classList.add('opacity-50', 'scale-95', 'ring-2', 'ring-amber-300');
+    }
+
+    function handleRouteDragOver(event) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+    }
+
+    function handleRouteDragLeave(event) {
+      // ドラッグ離脱時のクリーンアップ
+    }
+
+    function handleRouteDrop(event, targetIndex) {
+      event.preventDefault();
+      if (draggedRouteIndex === null || draggedRouteIndex === targetIndex) return;
+      const [movedItem] = appState.stops.splice(draggedRouteIndex, 1);
+      appState.stops.splice(targetIndex, 0, movedItem);
+      draggedRouteIndex = null;
+      recalculateAndRenderAll();
+      showToast('🔄 ルートの順番を入れ替えました！');
+    }
+
+    function handleRouteDragEnd(event) {
+      draggedRouteIndex = null;
+      event.currentTarget.classList.remove('opacity-50', 'scale-95', 'ring-2', 'ring-amber-300');
+    }
+
+    function removeStop(index) {
+      const removed = appState.stops.splice(index, 1)[0];
+      recalculateAndRenderAll();
+      if (removed) {
+        showToast(`「${removed.name}」を削除しました`);
+      }
+    }
+
+    function clearAllStops() {
+      appState.stops = [];
+      appState.courseName = '';
+      appState.finalMoveMinutes = 10;
+      document.getElementById('courseNameInput').value = '';
+      recalculateAndRenderAll();
+      showToast('🔄 行程をリセットしました！');
+    }
+
+    // =========================================================
+    // 5. サンプルコース読み込み
+    // =========================================================
+    function handleModelCourseSelect(selectEl) {
+      const selectedType = selectEl.value;
+      if (!selectedType) return;
+      loadSample(selectedType);
+      selectEl.value = '';
+    }
+
+    function loadSample(type) {
+      if (type === 'kyoto_classic') {
+        appState.courseName = '伏見稲荷の千本鳥居と金閣寺・京都王道制覇コース';
+        appState.stops = [
+          {
+            uid: 's1', spotId: 'fushimiinari', type: 'spot', category: 'fushimi',
+            name: '伏見稲荷大社（千本鳥居）', moveMinutes: 35, stayMinutes: 50, feePerPerson: 0,
+            memo: '千本鳥居で班の記念写真撮影'
+          },
+          {
+            uid: 's2', spotId: 'kinkakuji', type: 'spot', category: 'kinkaku',
+            name: '金閣寺（鹿苑寺）', moveMinutes: 30, stayMinutes: 45, feePerPerson: 500,
+            memo: '鏡湖池前から金閣寺を見学'
+          },
+          {
+            uid: 's3', spotId: null, type: 'lunch', category: 'kinkaku',
+            name: '昼食（金閣寺・二条城周辺エリアで京ランチ）', address: '', moveMinutes: 15, stayMinutes: 55, feePerPerson: 1500,
+            memo: '班で事前に調べたお店で昼食'
+          },
+          {
+            uid: 's4', spotId: 'nijojo', type: 'spot', category: 'kinkaku',
+            name: '二条城（二の丸御殿）', moveMinutes: 15, stayMinutes: 50, feePerPerson: 800,
+            memo: '大政奉還の舞台と鶯張りの廊下'
+          },
+          {
+            uid: 's5', spotId: 'kiyomizu_niomon', type: 'checkpoint', category: 'checkpoint',
+            name: '清水寺・仁王門前（先生チェック・班写真撮影）＆清水寺拝観', moveMinutes: 25, stayMinutes: 65, feePerPerson: 500,
+            memo: '14:00〜15:30の間に仁王門前で先生チェック＆班写真撮影！'
+          }
+        ];
+        appState.finalMoveMinutes = 10;
+      } else if (type === 'kyoto_arashiyama') {
+        appState.courseName = '嵐山竹林と銀閣寺・東山文化満喫コース';
+        appState.stops = [
+          {
+            uid: 'a1', spotId: 'arashiyama_togetsukyo', type: 'spot', category: 'arashiyama',
+            name: '嵐山（渡月橋・竹林の小径）', moveMinutes: 50, stayMinutes: 65, feePerPerson: 0,
+            memo: '渡月橋と竹林の小径を散策'
+          },
+          {
+            uid: 'a2', spotId: null, type: 'lunch', category: 'arashiyama',
+            name: '昼食（嵐山エリアでおばんざい・うどんランチ）', address: '', moveMinutes: 10, stayMinutes: 55, feePerPerson: 1600,
+            memo: '嵐山周辺で昼食'
+          },
+          {
+            uid: 'a3', spotId: 'ginkakuji', type: 'spot', category: 'higashiyama',
+            name: '銀閣寺（慈照寺）', moveMinutes: 35, stayMinutes: 45, feePerPerson: 500,
+            memo: '銀沙灘・向月台と庭園見学'
+          },
+          {
+            uid: 'a4', spotId: 'yasaka_gion', type: 'spot', category: 'higashiyama',
+            name: '八坂神社・祇園（花見小路）', moveMinutes: 15, stayMinutes: 35, feePerPerson: 0,
+            memo: '祇園の街並みを散策'
+          },
+          {
+            uid: 'a5', spotId: 'kiyomizu_niomon', type: 'checkpoint', category: 'checkpoint',
+            name: '清水寺・仁王門前（先生チェック・班写真撮影）＆清水寺拝観', moveMinutes: 15, stayMinutes: 60, feePerPerson: 500,
+            memo: '14:00〜15:30の間に仁王門前で先生チェック＆班写真撮影！'
+          }
+        ];
+        appState.finalMoveMinutes = 10;
+      } else if (type === 'kyoto_gourmet') {
+        appState.courseName = '錦市場食べ歩き＆祇園抹茶スイーツ満喫コース';
+        appState.stops = [
+          {
+            uid: 'g1', spotId: 'fushimiinari', type: 'spot', category: 'fushimi',
+            name: '伏見稲荷大社（千本鳥居）', moveMinutes: 35, stayMinutes: 45, feePerPerson: 0,
+            memo: '朝の千本鳥居散策＆参道で軽食'
+          },
+          {
+            uid: 'g2', spotId: 'nishiki', type: 'spot', category: 'kinkaku',
+            name: '錦市場・新京極商店街', moveMinutes: 20, stayMinutes: 55, feePerPerson: 800,
+            memo: '京の台所で食べ歩き＆お土産探し'
+          },
+          {
+            uid: 'g3', spotId: null, type: 'lunch', category: 'kinkaku',
+            name: '昼食（河原町・祇園エリアで京ランチ）', address: '', moveMinutes: 10, stayMinutes: 50, feePerPerson: 1500,
+            memo: '班で調べた人気店でランチ'
+          },
+          {
+            uid: 'g4', spotId: 'yasaka_gion', type: 'spot', category: 'higashiyama',
+            name: '八坂神社・祇園（花見小路）', moveMinutes: 15, stayMinutes: 45, feePerPerson: 700,
+            memo: '祇園散策＆抹茶スイーツ休憩'
+          },
+          {
+            uid: 'g5', spotId: 'kiyomizu_niomon', type: 'checkpoint', category: 'checkpoint',
+            name: '清水寺・仁王門前（先生チェック・班写真撮影）＆清水寺拝観', moveMinutes: 15, stayMinutes: 65, feePerPerson: 500,
+            memo: '14:00〜15:30の間に仁王門前で先生チェック＆班写真撮影！'
+          }
+        ];
+        appState.finalMoveMinutes = 10;
+      } else if (type === 'kyoto_history') {
+        appState.courseName = '歴史の舞台を巡る！二条城・東寺・三十三間堂コース';
+        appState.stops = [
+          {
+            uid: 'h1', spotId: 'nijojo', type: 'spot', category: 'kinkaku',
+            name: '二条城（二の丸御殿）', moveMinutes: 40, stayMinutes: 55, feePerPerson: 800,
+            memo: '大政奉還の部屋と鶯張りの廊下を見学'
+          },
+          {
+            uid: 'h2', spotId: 'toji', type: 'spot', category: 'fushimi',
+            name: '東寺（五重塔）', moveMinutes: 20, stayMinutes: 45, feePerPerson: 500,
+            memo: '日本一高い木造五重塔と立体曼荼羅'
+          },
+          {
+            uid: 'h3', spotId: null, type: 'lunch', category: 'fushimi',
+            name: '昼食（京都駅ビル・周辺エリアでランチ）', address: '', moveMinutes: 15, stayMinutes: 55, feePerPerson: 1500,
+            memo: '京都駅周辺で昼食＆休憩'
+          },
+          {
+            uid: 'h4', spotId: 'sanjusangendo', type: 'spot', category: 'fushimi',
+            name: '三十三間堂', moveMinutes: 15, stayMinutes: 45, feePerPerson: 600,
+            memo: '1,001体の千手観音立像の迫力を体感'
+          },
+          {
+            uid: 'h5', spotId: 'kiyomizu_niomon', type: 'checkpoint', category: 'checkpoint',
+            name: '清水寺・仁王門前（先生チェック・班写真撮影）＆清水寺拝観', moveMinutes: 15, stayMinutes: 65, feePerPerson: 500,
+            memo: '14:00〜15:30の間に仁王門前で先生チェック＆班写真撮影！'
+          }
+        ];
+        appState.finalMoveMinutes = 10;
+      } else if (type === 'kyoto_gokaku') {
+        appState.courseName = '北野天満宮で合格祈願！金閣寺・嵐山絶景コース';
+        appState.stops = [
+          {
+            uid: 'k1', spotId: 'kinkakuji', type: 'spot', category: 'kinkaku',
+            name: '金閣寺（鹿苑寺）', moveMinutes: 45, stayMinutes: 45, feePerPerson: 500,
+            memo: '輝く金閣寺をバックに班で記念撮影'
+          },
+          {
+            uid: 'k2', spotId: 'kitanotenmangu', type: 'spot', category: 'kinkaku',
+            name: '北野天満宮', moveMinutes: 15, stayMinutes: 40, feePerPerson: 300,
+            memo: '学問の神様にみんなで合格祈願＆お守り購入'
+          },
+          {
+            uid: 'k3', spotId: null, type: 'lunch', category: 'arashiyama',
+            name: '昼食（嵐山エリアで京料理ランチ）', address: '', moveMinutes: 20, stayMinutes: 55, feePerPerson: 1600,
+            memo: '嵐山到着後に昼食'
+          },
+          {
+            uid: 'k4', spotId: 'arashiyama_togetsukyo', type: 'spot', category: 'arashiyama',
+            name: '嵐山（渡月橋・竹林の小径）', moveMinutes: 10, stayMinutes: 55, feePerPerson: 0,
+            memo: '渡月橋と竹林の絶景スポット散策'
+          },
+          {
+            uid: 'k5', spotId: 'kiyomizu_niomon', type: 'checkpoint', category: 'checkpoint',
+            name: '清水寺・仁王門前（先生チェック・班写真撮影）＆清水寺拝観', moveMinutes: 35, stayMinutes: 60, feePerPerson: 500,
+            memo: '14:00〜15:30の間に仁王門前で先生チェック＆班写真撮影！'
+          }
+        ];
+        appState.finalMoveMinutes = 10;
+      } else if (type === 'kyoto_higashiyama_walk') {
+        appState.courseName = '平安神宮・南禅寺水路閣と東山ゆったり満喫コース';
+        appState.stops = [
+          {
+            uid: 'e1', spotId: 'ginkakuji', type: 'spot', category: 'higashiyama',
+            name: '銀閣寺（慈照寺）', moveMinutes: 35, stayMinutes: 45, feePerPerson: 500,
+            memo: '東山文化の庭園と銀沙灘を見学'
+          },
+          {
+            uid: 'e2', spotId: 'nanzenji', type: 'spot', category: 'higashiyama',
+            name: '南禅寺（水路閣）', moveMinutes: 15, stayMinutes: 40, feePerPerson: 0,
+            memo: 'レンガ造りの水路閣で映え写真撮影'
+          },
+          {
+            uid: 'e3', spotId: 'heianjingu', type: 'spot', category: 'higashiyama',
+            name: '平安神宮', moveMinutes: 15, stayMinutes: 35, feePerPerson: 0,
+            memo: '朱色の大鳥居と広い境内を散策'
+          },
+          {
+            uid: 'e4', spotId: null, type: 'lunch', category: 'higashiyama',
+            name: '昼食（岡崎・祇園エリアでランチ）', address: '', moveMinutes: 15, stayMinutes: 55, feePerPerson: 1500,
+            memo: '移動距離が少なくゆったり昼食タイム'
+          },
+          {
+            uid: 'e5', spotId: 'yasaka_gion', type: 'spot', category: 'higashiyama',
+            name: '八坂神社・祇園（花見小路）', moveMinutes: 15, stayMinutes: 35, feePerPerson: 0,
+            memo: '祇園の街並みを散策してから清水寺へ'
+          },
+          {
+            uid: 'e6', spotId: 'kiyomizu_niomon', type: 'checkpoint', category: 'checkpoint',
+            name: '清水寺・仁王門前（先生チェック・班写真撮影）＆清水寺拝観', moveMinutes: 15, stayMinutes: 65, feePerPerson: 500,
+            memo: '14:00〜15:30の間に仁王門前で先生チェック＆班写真撮影！'
+          }
+        ];
+        appState.finalMoveMinutes = 10;
+      }
+
+      document.getElementById('courseNameInput').value = appState.courseName;
+      recalculateAndRenderAll();
+      showToast('✨ モデルコースを読み込みました！自由にアレンジできます');
+    }
+
+    // =========================================================
+    // 6. 時間・予算・ルールのリアルタイム計算とUI更新
+    // =========================================================
+    function formatMinutesToHHMM(totalMinutesFromMidnight) {
+      const h = Math.floor(totalMinutesFromMidnight / 60);
+      const m = totalMinutesFromMidnight % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function recalculateAndRenderAll() {
+      saveStateToStorage();
+
+      const START_MINUTES = 9 * 60;  // 09:00 = 540分
+      const GOAL_LIMIT = 16 * 60;    // 16:00 = 960分
+      const CP_START = 14 * 60;      // 14:00 = 840分
+      const CP_END = 15 * 60 + 30;   // 15:30 = 930分
+
+      let currentTime = START_MINUTES;
+      let totalMoveMinutes = 0;
+      let totalStayMinutes = 0;
+      let totalFeePerPerson = 0;
+
+      let checkpointFound = false;
+      let checkpointArrivalTime = null;
+      let checkpointTimeValid = false;
+
+      let lunchFound = false;
+
+      const computedStops = appState.stops.map((stop, idx) => {
+        const move = Math.max(0, parseInt(stop.moveMinutes, 10) || 0);
+        const stay = Math.max(0, parseInt(stop.stayMinutes, 10) || 0);
+        const fee = Math.max(0, parseInt(stop.feePerPerson, 10) || 0);
+
+        const departPrevTime = currentTime;
+        const arriveTime = departPrevTime + move;
+        const departTime = arriveTime + stay;
+
+        totalMoveMinutes += move;
+        totalStayMinutes += stay;
+        // 拝観料・入場料のみを予算合計に加算（昼食スポットの昼食代は除外）
+        if (stop.type !== 'lunch') {
+          totalFeePerPerson += fee;
+        }
+        currentTime = departTime;
+
+        if (stop.type === 'checkpoint') {
+          checkpointFound = true;
+          checkpointArrivalTime = arriveTime;
+          if (arriveTime <= CP_END && departTime >= CP_START) {
+            checkpointTimeValid = true;
+          }
+        }
+        if (stop.type === 'lunch') {
+          lunchFound = true;
+        }
+
+        return {
+          ...stop,
+          index: idx,
+          departPrevStr: formatMinutesToHHMM(departPrevTime),
+          arriveMinutes: arriveTime,
+          arriveStr: formatMinutesToHHMM(arriveTime),
+          departMinutes: departTime,
+          departStr: formatMinutesToHHMM(departTime)
+        };
+      });
+
+      const finalMove = Math.max(0, parseInt(appState.finalMoveMinutes, 10) || 0);
+      totalMoveMinutes += finalMove;
+      const goalArrivalMinutes = currentTime + finalMove;
+      const goalArrivalStr = formatMinutesToHHMM(goalArrivalMinutes);
+      const totalAllMinutes = totalMoveMinutes + totalStayMinutes;
+      const remainingMinutes = GOAL_LIMIT - goalArrivalMinutes;
+      const isOvertime = remainingMinutes < 0;
+
+      const memberCount = Math.max(1, parseInt(appState.memberCount, 10) || 6);
+      const budgetLimit = Math.max(0, parseInt(appState.budgetPerPerson, 10) || 0);
+      const groupTotalFee = totalFeePerPerson * memberCount;
+      const isOverBudget = totalFeePerPerson > budgetLimit;
+
+      // 1) 上部追従モニターバーの更新
+      const stickyMoveEl = document.getElementById('stickyTotalMoveTime');
+      const stickyStayEl = document.getElementById('stickyTotalStayTime');
+      const stickyAllEl = document.getElementById('stickyTotalAllTime');
+      const stickyArrivalEl = document.getElementById('stickyGoalArrivalTime');
+
+      if (stickyMoveEl) stickyMoveEl.textContent = `${totalMoveMinutes}分`;
+      if (stickyStayEl) stickyStayEl.textContent = `${totalStayMinutes}分`;
+      if (stickyAllEl) {
+        stickyAllEl.textContent = `${totalAllMinutes}分`;
+        stickyAllEl.className = `text-xl sm:text-2xl font-black tracking-tight ${isOvertime ? 'text-rose-400' : 'text-emerald-300'}`;
+      }
+      if (stickyArrivalEl) stickyArrivalEl.textContent = goalArrivalStr;
+
+      const stickyGoalBox = document.getElementById('stickyGoalStatusBox');
+      const stickyGoalBadge = document.getElementById('stickyGoalBadge');
+      const stickyOvertimeBanner = document.getElementById('stickyOvertimeWarningBanner');
+      const stickyOvertimeText = document.getElementById('stickyOvertimeWarningText');
+
+      if (stickyGoalBox && stickyGoalBadge && stickyOvertimeBanner) {
+        if (isOvertime) {
+          stickyGoalBox.className = 'flex flex-wrap items-center gap-2.5 bg-rose-950 border-2 border-rose-400 rounded-xl px-4 py-1.5 transition-all';
+          stickyGoalBadge.className = 'text-xs sm:text-sm font-black bg-rose-500 text-white px-3 py-1 rounded-full';
+          stickyGoalBadge.textContent = `🚨 ${Math.abs(remainingMinutes)}分オーバー！`;
+          stickyOvertimeBanner.classList.remove('hidden');
+          if (stickyOvertimeText) {
+            stickyOvertimeText.textContent =
+              `警告：清水寺到着予定が ${goalArrivalStr} となり、16:00出発を ${Math.abs(remainingMinutes)}分 オーバーしています！見学地や滞在時間を減らしてください！`;
+          }
+        } else {
+          stickyGoalBox.className = 'flex flex-wrap items-center gap-2.5 bg-emerald-900/80 border-2 border-emerald-400 rounded-xl px-4 py-1.5 transition-all';
+          stickyGoalBadge.className = 'text-xs sm:text-sm font-black bg-emerald-500 text-slate-950 px-3 py-1 rounded-full';
+          stickyGoalBadge.textContent = `✔ 残り余裕 ${remainingMinutes}分`;
+          stickyOvertimeBanner.classList.add('hidden');
+        }
+      }
+
+      // ルートフロー一覧の描画（ドラッグ＆ドロップで順番変更可能）
+      const routeFlowEl = document.getElementById('stickyRouteFlow');
+      if (routeFlowEl) {
+        let flowHtml = `<span class="bg-blue-600 text-white px-2.5 py-0.5 rounded-md">🚩 宿(09:00)</span>`;
+        computedStops.forEach((st, idx) => {
+          const badgeColor = st.type === 'checkpoint'
+            ? 'bg-rose-600 text-white'
+            : st.type === 'lunch'
+              ? 'bg-orange-500 text-white'
+              : 'bg-slate-700 text-amber-200 border border-slate-500';
+          const shortName = st.name.split('（')[0];
+          flowHtml += `<span class="text-slate-400">➔</span><span draggable="true" ondragstart="handleRouteDragStart(event, ${idx})" ondragover="handleRouteDragOver(event)" ondragleave="handleRouteDragLeave(event)" ondrop="handleRouteDrop(event, ${idx})" ondragend="handleRouteDragEnd(event)" title="ドラッグして順番を変更できます" class="${badgeColor} px-2.5 py-0.5 rounded-md cursor-grab active:cursor-grabbing select-none transition hover:brightness-110">⠿ ${escapeHtml(shortName)} (${st.arriveStr})</span>`;
+        });
+        flowHtml += `<span class="text-slate-400">➔</span><span class="bg-emerald-600 text-white px-2.5 py-0.5 rounded-md">🏁 清水寺(${goalArrivalStr})</span>`;
+        routeFlowEl.innerHTML = flowHtml;
+      }
+
+      // 京都イラストマップ上部のルートフロー一覧の描画
+      const mapRouteFlowEl = document.getElementById('mapModalRouteFlow');
+      if (mapRouteFlowEl) {
+        let mapFlowHtml = `<span class="bg-sky-600 text-white px-2.5 py-0.5 rounded-md shadow-sm">🚩 宿(09:00)</span>`;
+        computedStops.forEach((st, idx) => {
+          const badgeColor = st.type === 'checkpoint'
+            ? 'bg-rose-600 text-white border border-rose-700'
+            : st.type === 'lunch'
+              ? 'bg-amber-500 text-slate-950 border border-amber-600'
+              : 'bg-sky-100 text-sky-950 border border-sky-400 hover:bg-sky-200';
+          const shortName = st.name.split('（')[0];
+          mapFlowHtml += `<span class="text-sky-400 font-black">➔</span><span draggable="true" ondragstart="handleRouteDragStart(event, ${idx})" ondragover="handleRouteDragOver(event)" ondragleave="handleRouteDragLeave(event)" ondrop="handleRouteDrop(event, ${idx})" ondragend="handleRouteDragEnd(event)" title="ドラッグして順番を変更できます" class="${badgeColor} px-2.5 py-0.5 rounded-md shadow-sm cursor-grab active:cursor-grabbing select-none transition">⠿ ${escapeHtml(shortName)} (${st.arriveStr})</span>`;
+        });
+        mapFlowHtml += `<span class="text-sky-400 font-black">➔</span><span class="bg-teal-600 text-white px-2.5 py-0.5 rounded-md shadow-sm">🏁 清水寺(${goalArrivalStr})</span>`;
+        mapRouteFlowEl.innerHTML = mapFlowHtml;
+      }
+
+      // 2) ダッシュボード各カードの更新
+      const cpCard = document.getElementById('checkpointCheckCard');
+      const cpTag = document.getElementById('checkpointStatusTag');
+      const cpAdvice = document.getElementById('checkpointAdviceText');
+      if (!checkpointFound) {
+        cpCard.className = 'rounded-xl p-4 border-2 bg-rose-50 border-rose-500 transition-all';
+        cpTag.className = 'text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-rose-600 text-white';
+        cpTag.textContent = '⚠️ 未登録（必ず入れてください）';
+        cpAdvice.className = 'text-xs sm:text-sm font-bold text-rose-900 mt-1.5 leading-relaxed';
+        cpAdvice.textContent = '行程の中に「清水寺・仁王門（におうもん）前」が入っていません！必ず追加してください。';
+      } else if (!checkpointTimeValid) {
+        cpCard.className = 'rounded-xl p-4 border-2 bg-amber-50 border-amber-500 transition-all';
+        cpTag.className = 'text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-amber-500 text-slate-950';
+        cpTag.textContent = `⚠️ 時間帯注意（到着 ${formatMinutesToHHMM(checkpointArrivalTime)}）`;
+        cpAdvice.className = 'text-xs sm:text-sm font-bold text-amber-950 mt-1.5 leading-relaxed';
+        cpAdvice.textContent = `仁王門前のチェック時間は「14:00〜15:30」です。現在の到着予定は ${formatMinutesToHHMM(checkpointArrivalTime)} なので、前の見学地の滞在時間を調整しましょう。`;
+      } else {
+        cpCard.className = 'rounded-xl p-4 border-2 bg-emerald-50 border-emerald-400 transition-all';
+        cpTag.className = 'text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-emerald-600 text-white';
+        cpTag.textContent = `✔ OK（${formatMinutesToHHMM(checkpointArrivalTime)} 到着予定）`;
+        cpAdvice.className = 'text-xs sm:text-sm font-bold text-emerald-900 mt-1.5 leading-relaxed';
+        cpAdvice.textContent = '14:00〜15:30の指定時間内に清水寺・仁王門前を通過できる計画です！';
+      }
+
+      // 昼食カード
+      const lunchCard = document.getElementById('lunchCheckCard');
+      const lunchTag = document.getElementById('lunchStatusTag');
+      const lunchAdvice = document.getElementById('lunchAdviceText');
+      if (lunchFound) {
+        lunchCard.className = 'rounded-xl p-3.5 border-2 bg-emerald-50/70 border-emerald-300 transition-all';
+        lunchTag.className = 'text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-emerald-600 text-white';
+        lunchTag.textContent = '✔ 昼食予定あり';
+        lunchAdvice.className = 'text-xs sm:text-sm font-bold text-emerald-900 mt-1 leading-relaxed';
+        lunchAdvice.textContent = '昼食スポットが予定に入っています。お店の名前と昼食代の目安も確認しておきましょう。';
+      } else {
+        lunchCard.className = 'rounded-xl p-3.5 border-2 bg-orange-50/80 border-orange-300 transition-all';
+        lunchTag.className = 'text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-orange-500 text-white';
+        lunchTag.textContent = '△ 未入力（昼食場所を入れよう）';
+        lunchAdvice.className = 'text-xs sm:text-sm font-bold text-orange-900 mt-1 leading-relaxed';
+        lunchAdvice.textContent = '班でネットで調べた昼食場所を「🍽️ 昼食スポットを追加」から予定に入れてください。';
+      }
+
+      // 時間チェックカード
+      const timeCard = document.getElementById('timeCheckCard');
+      const timeTag = document.getElementById('timeStatusTag');
+      const timeAdvice = document.getElementById('timeAdviceText');
+      document.getElementById('estimatedArrivalDisplay').textContent = goalArrivalStr;
+      document.getElementById('dashTotalMoveTime').textContent = `${totalMoveMinutes}分`;
+      document.getElementById('dashTotalStayTime').textContent = `${totalStayMinutes}分`;
+      document.getElementById('dashTotalAllTime').textContent = `${totalAllMinutes}分`;
+
+      if (isOvertime) {
+        timeCard.className = 'rounded-xl p-4 border-2 bg-rose-50 border-rose-500 transition-all';
+        timeTag.className = 'text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-rose-600 text-white';
+        timeTag.textContent = `🚨 ${Math.abs(remainingMinutes)}分オーバー`;
+        timeAdvice.className = 'text-xs sm:text-sm font-bold text-rose-900 mt-2.5 pt-2 border-t border-rose-200 leading-relaxed';
+        timeAdvice.textContent = `16:00出発に間に合いません！見学地を1つ減らすか、各地の滞在時間を合計 ${Math.abs(remainingMinutes) + 15}分 ほど短くしてください。`;
+      } else if (remainingMinutes < 15) {
+        timeCard.className = 'rounded-xl p-4 border-2 bg-amber-50 border-amber-400 transition-all';
+        timeTag.className = 'text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-amber-500 text-slate-950';
+        timeTag.textContent = `⚠️ ギリギリ（余裕 ${remainingMinutes}分）`;
+        timeAdvice.className = 'text-xs sm:text-sm font-bold text-amber-950 mt-2.5 pt-2 border-t border-amber-200 leading-relaxed';
+        timeAdvice.textContent = `渋滞やトイレ休憩を考えると少しギリギリです。あと15〜20分ほど余裕を持たせると安心です。`;
+      } else {
+        timeCard.className = 'rounded-xl p-4 border-2 bg-emerald-50/80 border-emerald-300 transition-all';
+        timeTag.className = 'text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-emerald-600 text-white';
+        timeTag.textContent = `✔ 余裕あり（残り ${remainingMinutes}分）`;
+        timeAdvice.className = 'text-xs sm:text-sm font-medium text-slate-700 mt-2.5 pt-2 border-t border-emerald-200/80 leading-relaxed';
+        timeAdvice.textContent = `16:00の駐車場出発より ${remainingMinutes}分 前に到着できる無理のない計画です。`;
+      }
+
+      // 予算チェックカード
+      const budgetCard = document.getElementById('budgetCheckCard');
+      const budgetTag = document.getElementById('budgetStatusTag');
+      const progressBar = document.getElementById('budgetProgressBar');
+      document.getElementById('totalCostPerPersonDisplay').textContent = totalFeePerPerson.toLocaleString();
+      document.getElementById('budgetLimitDisplay').textContent = `${budgetLimit.toLocaleString()}円`;
+      document.getElementById('groupTotalCostDisplay').textContent = groupTotalFee.toLocaleString();
+
+      const ratio = budgetLimit > 0 ? Math.min(100, Math.round((totalFeePerPerson / budgetLimit) * 100)) : 100;
+      progressBar.style.width = `${ratio}%`;
+
+      if (isOverBudget) {
+        budgetCard.className = 'rounded-xl p-4 border-2 bg-rose-50 border-rose-500 transition-all';
+        budgetTag.className = 'text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-rose-600 text-white';
+        budgetTag.textContent = `🚨 ${(totalFeePerPerson - budgetLimit).toLocaleString()}円オーバー`;
+        progressBar.className = 'h-full bg-rose-600 transition-all duration-300';
+      } else {
+        budgetCard.className = 'rounded-xl p-4 border-2 bg-blue-50/70 border-blue-300 transition-all';
+        budgetTag.className = 'text-xs sm:text-sm font-black px-3 py-0.5 rounded-full bg-blue-600 text-white';
+        budgetTag.textContent = `✔ 予算内（残 ${(budgetLimit - totalFeePerPerson).toLocaleString()}円）`;
+        progressBar.className = 'h-full bg-blue-600 transition-all duration-300';
+      }
+
+      // 総合判定バッジ
+      const overallBadge = document.getElementById('overallStatusBadge');
+      if (!checkpointFound) {
+        overallBadge.className = 'text-xs sm:text-sm font-black px-3.5 py-1 rounded-full bg-rose-600 text-white shadow-sm';
+        overallBadge.textContent = '🚨 要修正（仁王門CP未設定）';
+      } else if (isOvertime) {
+        overallBadge.className = 'text-xs sm:text-sm font-black px-3.5 py-1 rounded-full bg-rose-600 text-white shadow-sm';
+        overallBadge.textContent = '🚨 要修正（16:00オーバー）';
+      } else if (isOverBudget) {
+        overallBadge.className = 'text-xs sm:text-sm font-black px-3.5 py-1 rounded-full bg-rose-600 text-white shadow-sm';
+        overallBadge.textContent = '🚨 要修正（予算オーバー）';
+      } else if (!checkpointTimeValid || !lunchFound) {
+        overallBadge.className = 'text-xs sm:text-sm font-black px-3.5 py-1 rounded-full bg-amber-500 text-slate-950 shadow-sm';
+        overallBadge.textContent = '⚠️ あと少しで完成！';
+      } else {
+        overallBadge.className = 'text-xs sm:text-sm font-black px-3.5 py-1 rounded-full bg-emerald-600 text-white shadow-sm';
+        overallBadge.textContent = '🎉 完璧！先生に提出OK';
+      }
+
+      // 3) おすすめ見学地カードの追加済み表示更新
+      renderRecommendedSpots();
+
+      // 3-2) 京都マップ上の追加済み灰色表示更新
+      updateKyotoMapSpotStates();
+
+      // 4) 行程タイムラインの描画
+      renderItineraryTimeline(computedStops, goalArrivalStr, isOvertime);
+    }
+
+    // =========================================================
+    // 7. おすすめ見学地カード描画＆エリア絞り込み
+    // =========================================================
+    function filterSpots(category) {
+      currentCategoryFilter = category;
+      document.querySelectorAll('.spot-cat-btn').forEach(btn => {
+        if (btn.getAttribute('data-cat') === category) {
+          btn.className = 'spot-cat-btn px-4 py-3 rounded-xl text-sm sm:text-base font-black bg-teal-600 text-white shadow-md transition text-center cursor-pointer';
+        } else {
+          btn.className = 'spot-cat-btn px-4 py-3 rounded-xl text-sm sm:text-base font-black bg-white text-slate-800 border-2 border-slate-200 hover:border-teal-500 transition text-center cursor-pointer';
+        }
+      });
+      renderRecommendedSpots();
+    }
+
+    function renderRecommendedSpots() {
+      const grid = document.getElementById('recommendedSpotsGrid');
+      if (!grid) return;
+
+      const addedIds = new Set(appState.stops.map(s => s.spotId).filter(Boolean));
+      const hasCheckpoint = appState.stops.some(s => s.type === 'checkpoint');
+      const hasLunch = appState.stops.some(s => s.type === 'lunch');
+
+      let html = `
+        <div class="rounded-2xl p-4 border-2 transition-all flex flex-col justify-between ${hasCheckpoint ? 'bg-slate-200/80 border-slate-400' : 'bg-rose-50 border-rose-500 shadow-sm'}">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-[11px] font-black px-2.5 py-0.5 rounded-full ${hasCheckpoint ? 'bg-slate-500 text-white' : 'bg-rose-600 text-white'}">
+                🚨 全班必須チェックポイント
+              </span>
+              <span class="text-xs font-black ${hasCheckpoint ? 'text-slate-600' : 'text-rose-800'}">14:00〜15:30 通過</span>
+            </div>
+            <h3 class="text-base sm:text-lg font-black ${hasCheckpoint ? 'text-slate-600' : 'text-rose-950'} mb-1">清水寺・仁王門前＆清水寺拝観</h3>
+            <p class="text-xs ${hasCheckpoint ? 'text-slate-500' : 'text-rose-900'} leading-relaxed mb-3">
+              14:00〜15:30の間に仁王門前で先生のチェックを受けてから清水寺を拝観します（拝観料 500円 / 目安60分）。
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="toggleCheckpointFromCard()" class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer ${hasCheckpoint ? 'bg-slate-500 hover:bg-slate-600 text-white' : 'bg-rose-600 hover:bg-rose-700 text-white shadow-sm'}">
+              ${hasCheckpoint ? '✔ 行程に追加済み（押すと取り消し）' : '🚨 必須チェックポイントを追加'}
+            </button>
+            <button type="button" onclick="openPlaceInGoogleMaps('清水寺 仁王門')" title="Google Mapsで場所を見る" class="p-2.5 rounded-xl bg-white hover:bg-blue-50 text-blue-700 border border-slate-300 text-xs font-black transition cursor-pointer">
+              📍
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl p-4 border-2 transition-all flex flex-col justify-between ${hasLunch ? 'bg-slate-200/80 border-slate-400' : 'bg-orange-50 border-orange-400 shadow-sm'}">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-[11px] font-black px-2.5 py-0.5 rounded-full ${hasLunch ? 'bg-slate-500 text-white' : 'bg-orange-500 text-white'}">
+                🍽️ 昼食タイム
+              </span>
+              <span class="text-xs font-black ${hasLunch ? 'text-slate-600' : 'text-orange-900'}">目安 55分 / 1,500円</span>
+            </div>
+            <h3 class="text-base sm:text-lg font-black ${hasLunch ? 'text-slate-600' : 'text-orange-950'} mb-1">昼食場所（お店を自由入力）</h3>
+            <p class="text-xs ${hasLunch ? 'text-slate-500' : 'text-orange-900'} leading-relaxed mb-3">
+              班でネットで調べたランチ店を予定に入れます。追加後に下の行程表で店名や昼食代を編集できます。
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="addLunchStop()" class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer ${hasLunch ? 'bg-slate-500 hover:bg-slate-600 text-white' : 'bg-orange-500 hover:bg-orange-600 text-white shadow-sm'}">
+              ${hasLunch ? '✔ 昼食追加済み（さらに追加も可）' : '＋ 昼食スポットを追加'}
+            </button>
+            <button type="button" onclick="searchLunchOnline('京都市 ランチ おすすめ')" title="ネットでランチを検索" class="p-2.5 rounded-xl bg-white hover:bg-orange-100 text-orange-800 border border-orange-300 text-xs font-black transition cursor-pointer">
+              🔍
+            </button>
+          </div>
+        </div>
+      `;
+
+      const filteredSpots = currentCategoryFilter === 'all'
+        ? RECOMMENDED_SPOTS
+        : RECOMMENDED_SPOTS.filter(s => s.category === currentCategoryFilter);
+
+      filteredSpots.forEach(spot => {
+        const isAdded = addedIds.has(spot.id);
+        const feeText = spot.defaultFee === 0 ? '無料' : `${spot.defaultFee.toLocaleString()}円`;
+
+        html += `
+          <div class="rounded-2xl p-4 border-2 transition-all flex flex-col justify-between ${isAdded ? 'bg-slate-200/80 border-slate-400' : 'bg-white border-slate-200 hover:border-teal-400 shadow-sm'}">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-[11px] font-black px-2.5 py-0.5 rounded-full ${isAdded ? 'bg-slate-500 text-white' : 'bg-teal-100 text-teal-900'}">
+                  ${escapeHtml(spot.areaLabel)}
+                </span>
+                <span class="text-xs font-black text-slate-600">目安 ${spot.defaultStay}分 / ${feeText}</span>
+              </div>
+              <h3 class="text-base sm:text-lg font-black ${isAdded ? 'text-slate-600' : 'text-slate-900'} mb-1">${escapeHtml(spot.name)}</h3>
+              <p class="text-xs ${isAdded ? 'text-slate-500' : 'text-slate-600'} leading-relaxed mb-3">${escapeHtml(spot.desc)}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="addRecommendedSpot('${spot.id}')" class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer ${isAdded ? 'bg-slate-500 hover:bg-slate-600 text-white' : 'bg-teal-600 hover:bg-teal-700 text-white shadow-sm'}">
+                ${isAdded ? '✔ 追加済み（押すと取り消し）' : '＋ ルートに追加'}
+              </button>
+              <button type="button" onclick="openPlaceInGoogleMaps('${escapeHtml(spot.name)}')" title="Google Mapsで場所を見る" class="p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50 text-blue-700 border border-slate-300 text-xs font-black transition cursor-pointer">
+                📍
+              </button>
+            </div>
+          </div>
+        `;
+      });
+
+      grid.innerHTML = html;
+    }
+
+    function toggleCheckpointFromCard() {
+      const idx = appState.stops.findIndex(s => s.type === 'checkpoint');
+      if (idx !== -1) {
+        removeStop(idx);
+      } else {
+        addCheckpointStop();
+      }
+    }
+
+    // =========================================================
+    // 8. 行程タイムライン描画
+    // =========================================================
+    function renderItineraryTimeline(computedStops, goalArrivalStr, isOvertime) {
+      const container = document.getElementById('itineraryTimelineContainer');
+      if (!container) return;
+
+      let html = `
+        <!-- 出発（09:00固定） -->
+        <div class="bg-blue-50 border-2 border-blue-400 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="bg-blue-600 text-white text-sm sm:text-base font-black px-3.5 py-1.5 rounded-xl shadow-sm">09:00 発</span>
+            <div>
+              <span class="text-xs font-black text-blue-700 block">🚩 出発地点（全班固定）</span>
+              <span class="text-base sm:text-lg font-black text-slate-900">滋賀・琵琶湖グランドホテル</span>
+            </div>
+          </div>
+          <span class="text-xs sm:text-sm font-black bg-white text-blue-900 border border-blue-300 px-3 py-1 rounded-full">
+            🚕 ジャンボタクシー乗車開始
+          </span>
+        </div>
+      `;
+
+      if (computedStops.length === 0) {
+        html += `
+          <div class="bg-slate-50 border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center space-y-2">
+            <div class="text-3xl">🗺️</div>
+            <div class="text-base sm:text-lg font-black text-slate-700">まだ見学地が追加されていません</div>
+            <p class="text-xs sm:text-sm text-slate-500">上の「京都イラストマップ」や「おすすめ見学地ガイド」から行きたい場所を追加してください！</p>
+          </div>
+        `;
+      } else {
+        computedStops.forEach((stop, idx) => {
+          const isCp = stop.type === 'checkpoint';
+          const isLunch = stop.type === 'lunch';
+
+          const cardStyle = isCp
+            ? 'bg-rose-50/90 border-rose-500'
+            : isLunch
+              ? 'bg-orange-50/90 border-orange-400'
+              : 'bg-emerald-50/85 border-emerald-500';
+
+          const badgeStyle = isCp
+            ? 'bg-rose-600 text-white'
+            : isLunch
+              ? 'bg-orange-500 text-white'
+              : 'bg-emerald-600 text-white';
+
+          const typeLabel = isCp
+            ? '🚨 必須チェックポイント（14:00〜15:30） 📷 班写真撮影'
+            : isLunch
+              ? '🍽️ 昼食スポット（店名を編集できます）'
+              : `🏛️ 見学地 #${idx + 1}`;
+
+          const lunchMapBtnHtml = isLunch
+            ? `<button type="button" onclick="calculateLunchTaxiTime(${idx}, false)" class="px-3 py-1.5 rounded-lg text-xs font-black bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition cursor-pointer flex items-center gap-1">
+                 <span>🧮</span><span>移動時間を自動計算</span>
+               </button>
+               <button type="button" onclick="openLunchRouteInGoogleMaps(${idx})" class="px-2.5 py-1.5 rounded-lg text-xs font-black bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition cursor-pointer flex items-center gap-1">
+                 <span>📍</span><span>Google Mapsで確認</span>
+               </button>`
+            : '';
+
+          html += `
+            <!-- 移動区間バー -->
+            <div class="flex items-center justify-center">
+              <div class="bg-sky-50 border border-sky-300 rounded-xl px-4 py-1.5 flex flex-wrap items-center justify-center gap-2 shadow-sm">
+                <span class="text-xs sm:text-sm font-black text-sky-900">⬇️ 🚕 タクシー移動</span>
+                <input type="number" min="0" step="1" value="${stop.moveMinutes}" onchange="updateStopField(${idx}, 'moveMinutes', this.value)" class="w-16 px-2 py-1 text-sm font-black bg-white border border-sky-400 rounded-lg text-center text-sky-950" />
+                <span class="text-xs sm:text-sm font-black text-sky-900">分</span>
+                ${stop.calcNote ? `<span class="text-[11px] font-bold bg-teal-100 text-teal-900 px-2.5 py-0.5 rounded-full border border-teal-300">${escapeHtml(stop.calcNote)}</span>` : ''}
+              </div>
+            </div>
+
+            <!-- 訪問地カード -->
+            <div class="rounded-2xl border-2 ${cardStyle} p-4 shadow-sm transition-all">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="${badgeStyle} text-xs sm:text-sm font-black px-3 py-1 rounded-xl">
+                    ${stop.arriveStr} 着 ➔ ${stop.departStr} 発
+                  </span>
+                  <span class="text-xs font-black ${isCp ? 'text-rose-900' : isLunch ? 'text-orange-950' : 'text-emerald-900'}">${typeLabel}</span>
+                </div>
+
+                <!-- 並べ替え・削除・地図検索ボタン -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${lunchMapBtnHtml}
+                  <button type="button" onclick="moveStop(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg text-xs font-black border transition cursor-pointer ${idx === 0 ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed' : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'}">
+                    ↑ 上へ
+                  </button>
+                  <button type="button" onclick="moveStop(${idx}, 1)" ${idx === computedStops.length - 1 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg text-xs font-black border transition cursor-pointer ${idx === computedStops.length - 1 ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed' : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'}">
+                    ↓ 下へ
+                  </button>
+                  <button type="button" onclick="removeStop(${idx})" class="px-2.5 py-1.5 rounded-lg text-xs font-black bg-rose-100 hover:bg-rose-600 text-rose-800 hover:text-white border border-rose-300 transition cursor-pointer">
+                    ✕ 削除
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                ${isLunch ? `
+                <div class="sm:col-span-4">
+                  <label class="block text-[11px] font-bold text-orange-950 mb-1">🍽️ お店の名前（必須）</label>
+                  <input type="text" value="${escapeHtml(stop.name)}" placeholder="例：京うどん 〇〇" onchange="updateStopField(${idx}, 'name', this.value)" class="w-full px-3 py-2 text-sm sm:text-base font-black bg-white border-2 border-orange-400 rounded-xl focus:border-teal-600 outline-none" />
+                </div>
+                <div class="sm:col-span-4">
+                  <label class="block text-[11px] font-bold text-blue-900 mb-1">📍 住所（Google Maps反映用）</label>
+                  <input type="text" value="${escapeHtml(stop.address || '')}" placeholder="例：京都市東山区〇〇町123" onchange="updateStopField(${idx}, 'address', this.value)" class="w-full px-3 py-2 text-sm sm:text-base font-bold bg-white border-2 border-blue-400 rounded-xl focus:border-teal-600 outline-none" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">滞在時間(分)</label>
+                  <input type="number" min="0" step="5" value="${stop.stayMinutes}" onchange="updateStopField(${idx}, 'stayMinutes', this.value)" class="w-full px-2.5 py-2 text-sm sm:text-base font-black bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none text-center" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">昼食目安(予算外)</label>
+                  <input type="number" min="0" step="50" value="${stop.feePerPerson}" onchange="updateStopField(${idx}, 'feePerPerson', this.value)" class="w-full px-2.5 py-2 text-sm sm:text-base font-black bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none text-center" />
+                </div>
+                ` : `
+                <div class="sm:col-span-5">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">スポット・お店の名前</label>
+                  <input type="text" value="${escapeHtml(stop.name)}" onchange="updateStopField(${idx}, 'name', this.value)" class="w-full px-3 py-2 text-sm sm:text-base font-black bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">滞在時間(分)</label>
+                  <input type="number" min="0" step="5" value="${stop.stayMinutes}" onchange="updateStopField(${idx}, 'stayMinutes', this.value)" class="w-full px-2.5 py-2 text-sm sm:text-base font-black bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none text-center" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">拝観料等(円)</label>
+                  <input type="number" min="0" step="50" value="${stop.feePerPerson}" onchange="updateStopField(${idx}, 'feePerPerson', this.value)" class="w-full px-2.5 py-2 text-sm sm:text-base font-black bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none text-center" />
+                </div>
+                <div class="sm:col-span-3">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">メモ・見どころ</label>
+                  <input type="text" value="${escapeHtml(stop.memo || '')}" placeholder="例：記念写真・お土産" onchange="updateStopField(${idx}, 'memo', this.value)" class="w-full px-3 py-2 text-xs sm:text-sm font-bold bg-white border-2 border-slate-300 rounded-xl focus:border-teal-600 outline-none" />
+                </div>
+                `}
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      // 最終集合（清水坂観光駐車場）
+      html += `
+        <div class="rounded-2xl border-2 border-purple-500 bg-purple-50/90 p-4 shadow-sm transition-all flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="bg-purple-600 text-white text-xs sm:text-sm font-black px-3.5 py-1.5 rounded-xl shadow-sm">
+              ⬇️ 🚕 最終移動
+            </span>
+            <div>
+              <span class="text-xs font-black text-purple-800 block">清水寺の拝観後・集合駐車場までの移動区間</span>
+              <span class="text-base sm:text-lg font-black text-purple-950">最終移動（清水坂観光駐車場へ）</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 bg-white px-4 py-2 rounded-xl border-2 border-purple-400 shadow-sm">
+            <span class="text-xs sm:text-sm font-black text-purple-900">移動時間：</span>
+            <input type="number" min="0" step="5" value="${appState.finalMoveMinutes}" onchange="updateFinalMoveMinutes(this.value)" class="w-20 px-2.5 py-1.5 text-base sm:text-lg font-black bg-purple-50/60 border-2 border-purple-400 rounded-xl text-center text-purple-950 focus:border-purple-600 outline-none" />
+            <span class="text-sm sm:text-base font-black text-purple-900">分</span>
+          </div>
+        </div>
+
+        <div class="rounded-2xl p-4 sm:p-5 border-2 ${isOvertime ? 'bg-rose-100 border-rose-500' : 'bg-emerald-50 border-emerald-500'} space-y-3.5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="${isOvertime ? 'bg-rose-600' : 'bg-emerald-600'} text-white text-sm sm:text-base font-black px-3.5 py-1.5 rounded-xl shadow-sm">
+                ${goalArrivalStr} 着予定
+              </span>
+              <div>
+                <span class="text-xs font-black ${isOvertime ? 'text-rose-800' : 'text-emerald-800'} block">🏁 最終集合地点（16:00 駐車場出発厳守）</span>
+                <span class="text-base sm:text-lg font-black text-slate-900">清水坂観光駐車場</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openPlaceInGoogleMaps('清水坂観光駐車場')" class="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black px-3.5 py-1.5 rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                <span>📍</span> <span>Google Mapsで場所を見る</span>
+              </button>
+              <span class="text-xs sm:text-sm font-black px-3.5 py-1.5 rounded-full ${isOvertime ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}">
+                ${isOvertime ? '🚨 16:00出発に遅れています！' : '✔ 16:00出発に間に合います'}
+              </span>
+            </div>
+          </div>
+
+          <!-- 超強調：16:00までの点呼・バス乗車・宿へ出発の重要手順ボックス -->
+          <div class="bg-gradient-to-r from-rose-600 via-red-600 to-amber-600 p-1 rounded-2xl shadow-lg">
+            <div class="bg-amber-50 rounded-xl p-3.5 sm:p-4 space-y-3">
+              <div class="bg-rose-600 text-white rounded-xl px-4 py-2.5 text-center shadow-md border-2 border-yellow-300">
+                <div class="text-sm sm:text-lg font-black tracking-wide flex flex-wrap items-center justify-center gap-1.5">
+                  <span class="text-xl sm:text-2xl">🚨⏰</span>
+                  <span>【絶対厳守】１６時までに乗車前点呼を終えること！</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-center">
+                <div class="bg-white border-2 border-sky-500 rounded-xl p-3 shadow-sm flex flex-col items-center justify-center">
+                  <span class="text-[11px] font-black bg-sky-600 text-white px-2.5 py-0.5 rounded-full mb-1">STEP 1（16:00まで）</span>
+                  <div class="text-base sm:text-lg font-black text-sky-900">🙋 乗車前点呼</div>
+                </div>
+                <div class="bg-white border-2 border-amber-500 rounded-xl p-3 shadow-sm flex flex-col items-center justify-center">
+                  <span class="text-[11px] font-black bg-amber-400 text-slate-950 px-2.5 py-0.5 rounded-full mb-1">STEP 2</span>
+                  <div class="text-base sm:text-lg font-black text-slate-900">🚌 バスに乗車</div>
+                </div>
+                <div class="bg-white border-2 border-rose-500 rounded-xl p-3 shadow-sm flex flex-col items-center justify-center">
+                  <span class="text-[11px] font-black bg-rose-600 text-white px-2.5 py-0.5 rounded-full mb-1">STEP 3</span>
+                  <div class="text-base sm:text-lg font-black text-rose-800">📋 バス最終点呼</div>
+                </div>
+                <div class="bg-white border-2 border-emerald-600 rounded-xl p-3 shadow-sm flex flex-col items-center justify-center">
+                  <span class="text-[11px] font-black bg-emerald-600 text-white px-2.5 py-0.5 rounded-full mb-1">STEP 4（16:00）</span>
+                  <div class="text-base sm:text-lg font-black text-emerald-900">🏨 宿へ出発</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      container.innerHTML = html;
+    }
+
+    // =========================================================
+    // 9. マップモーダル＆Google Maps・ランチ検索・移動時間自動計算連携
+    // =========================================================
+    const geocodeCache = {};
+
+    function getStopCoordinates(stop) {
+      if (!stop) return null;
+      if (stop.lat && stop.lng) {
+        return { lat: stop.lat, lng: stop.lng, label: stop.name };
+      }
+      if (stop.type === 'checkpoint') {
+        return { ...FIXED_LOCATIONS.kiyomizu_niomon, label: '清水寺・仁王門' };
+      }
+      if (stop.spotId) {
+        const master = RECOMMENDED_SPOTS.find(s => s.id === stop.spotId);
+        if (master && master.lat && master.lng) {
+          return { lat: master.lat, lng: master.lng, label: master.name };
+        }
+      }
+      // 名称からマスターデータを部分一致検索
+      const cleanName = (stop.name || '').replace(/（.*?）/g, '').trim();
+      if (cleanName) {
+        const matched = RECOMMENDED_SPOTS.find(s => s.name.includes(cleanName) || cleanName.includes(s.name.replace(/（.*?）/g, '').trim()));
+        if (matched && matched.lat && matched.lng) {
+          return { lat: matched.lat, lng: matched.lng, label: matched.name };
+        }
+      }
+      return null;
+    }
+
+    // 国土地理院 無料ジオコーディングAPI（日本国内の住所・施設名から正確な緯度経度を取得）
+    async function geocodeKyotoPlace(queryText) {
+      const q = (queryText || '').trim();
+      if (!q) return null;
+      if (geocodeCache[q]) return geocodeCache[q];
+
+      const searchQueries = q.includes('京都') || q.includes('滋賀') ? [q] : [`京都府京都市 ${q}`, `京都 ${q}`];
+
+      for (const searchStr of searchQueries) {
+        try {
+          const url = `https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(searchStr)}`;
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            // 京都・滋賀エリアの結果を優先して取得
+            const best = data.find(item => {
+              const title = (item.properties && item.properties.title) || '';
+              return title.includes('京都') || title.includes('滋賀');
+            }) || data[0];
+
+            if (best && best.geometry && Array.isArray(best.geometry.coordinates)) {
+              const [lng, lat] = best.geometry.coordinates;
+              const result = {
+                lat: Number(lat),
+                lng: Number(lng),
+                matchedTitle: (best.properties && best.properties.title) || searchStr
+              };
+              geocodeCache[q] = result;
+              return result;
+            }
+          }
+        } catch (err) {
+          console.warn('ジオコーディング通信エラー:', err);
+        }
+      }
+      return null;
+    }
+
+    // 2点間の距離・京都市内のタクシー実測所要時間（分）を算出
+    function estimateKyotoTaxiTravel(coordA, coordB) {
+      const R = 6371; // 地球半径(km)
+      const dLat = (coordB.lat - coordA.lat) * Math.PI / 180;
+      const dLng = (coordB.lng - coordA.lng) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(coordA.lat * Math.PI / 180) * Math.cos(coordB.lat * Math.PI / 180) *
+                Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      const straightKm = R * c;
+
+      // 碁盤の目道路の迂回係数（1.32倍）を掛けて実走行距離を算出
+      const roadKm = Math.round(straightKm * 1.32 * 10) / 10;
+
+      // 市外（琵琶湖グランドホテル発など12km以上）はバイパス・山中越え走行速度を考慮、市内は信号・観光渋滞を考慮
+      const avgSpeedKmh = roadKm > 12 ? 28 : 20;
+      // 乗降・信号待ちの基本時間（5分）＋走行時間
+      const rawMinutes = 5 + (roadKm / avgSpeedKmh) * 60;
+      // 1分単位で四捨五入（最低5分）
+      const minutes = Math.max(5, Math.round(rawMinutes));
+
+      return { minutes, roadKm };
+    }
+
+    async function calculateLunchTaxiTime(index, isSilent) {
+      const lunchStop = appState.stops[index];
+      if (!lunchStop) return;
+
+      const addressText = (lunchStop.address || '').trim();
+      const rawName = (lunchStop.name || '')
+        .replace(/^昼食\s*[（(]?\s*/g, '')
+        .replace(/[）)]$/g, '')
+        .trim();
+      const validName = (rawName && rawName !== '店名を入力してください' && !rawName.includes('エリアで')) ? rawName : '';
+
+      if (!addressText && !validName) {
+        if (!isSilent) {
+          showToast('⚠️ 先に昼食の「📍 住所」または「🍽️ お店の名前」を入力してください！');
+        }
+        return;
+      }
+
+      if (!isSilent) {
+        showToast('🧮 昼食場所の所在地を検索してタクシー移動時間を計算中...');
+      }
+
+      // 1. 昼食場所の緯度・経度を取得（住所を最優先、なければ店名で検索）
+      let lunchCoord = null;
+      if (addressText) {
+        lunchCoord = await geocodeKyotoPlace(addressText);
+      }
+      if (!lunchCoord && validName) {
+        lunchCoord = await geocodeKyotoPlace(validName);
+      }
+
+      if (!lunchCoord) {
+        if (!isSilent) {
+          showToast('⚠️ 住所・店名から位置を特定できませんでした。「京都市〇〇区〜」と住所を入れるか、右のGoogle Mapsボタンで確認してください');
+        }
+        return;
+      }
+
+      // 昼食スポットに座標を保存
+      lunchStop.lat = lunchCoord.lat;
+      lunchStop.lng = lunchCoord.lng;
+
+      // 2. 直前のスポットの座標を取得（なければ出発地点：琵琶湖グランドホテル）
+      let prevCoord = { ...FIXED_LOCATIONS.hotel, label: '琵琶湖グランドホテル' };
+      for (let i = index - 1; i >= 0; i--) {
+        const c = getStopCoordinates(appState.stops[i]);
+        if (c) {
+          prevCoord = c;
+          break;
+        }
+      }
+
+      const toLunch = estimateKyotoTaxiTravel(prevCoord, lunchCoord);
+      lunchStop.moveMinutes = toLunch.minutes;
+      lunchStop.calcNote = `自動算出: 約${toLunch.roadKm}km（${prevCoord.label.split('（')[0]}から）`;
+
+      // 3. 次のスポット（または最終集合地点）への移動時間もあわせて自動更新
+      let afterMsg = '';
+      if (index + 1 < appState.stops.length) {
+        const nextStop = appState.stops[index + 1];
+        const nextCoord = getStopCoordinates(nextStop);
+        if (nextCoord) {
+          const fromLunch = estimateKyotoTaxiTravel(lunchCoord, nextCoord);
+          nextStop.moveMinutes = fromLunch.minutes;
+          nextStop.calcNote = `自動算出: 約${fromLunch.roadKm}km（昼食場所から）`;
+          afterMsg = ` ／ 次の「${nextStop.name.split('（')[0]}」へは ${fromLunch.minutes}分（約${fromLunch.roadKm}km）`;
+        }
+      } else {
+        const toGoal = estimateKyotoTaxiTravel(lunchCoord, FIXED_LOCATIONS.goal);
+        appState.finalMoveMinutes = toGoal.minutes;
+        afterMsg = ` ／ 清水坂駐車場へは ${toGoal.minutes}分`;
+      }
+
+      recalculateAndRenderAll();
+      showToast(`🚕 自動計算完了！昼食場所まで ${toLunch.minutes}分（約${toLunch.roadKm}km）${afterMsg}`);
+    }
+
+    function openKyotoMapModal() {
+      updateKyotoMapSpotStates();
+      document.getElementById('kyotoMapModal').classList.remove('hidden');
+    }
+
+    function closeKyotoMapModal() {
+      document.getElementById('kyotoMapModal').classList.add('hidden');
+    }
+
+    function openPlaceInGoogleMaps(query) {
+      const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function searchLunchOnline(query) {
+      const url = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function normalizeStopForMapQuery(stop) {
+      if (!stop || !stop.name) return '';
+      if (stop.type === 'lunch') {
+        const cleanedName = stop.name
+          .replace(/^昼食\s*[（(]?\s*/g, '')
+          .replace(/[）)]$/g, '')
+          .trim();
+        const validName = (cleanedName && cleanedName !== '店名を入力してください') ? cleanedName : '';
+        const cleanedAddress = (stop.address || '').trim();
+
+        // 住所と店名の両方がある場合は「住所 + 店名」でGoogle Mapsのピン精度を最大化
+        if (cleanedAddress && validName) {
+          return `${cleanedAddress} ${validName}`;
+        }
+        if (cleanedAddress) {
+          return cleanedAddress;
+        }
+        if (validName) {
+          return validName.includes('京都') ? validName : `京都 ${validName}`;
+        }
+        return '';
+      }
+      return stop.name.replace(/（.*?）/g, '').trim();
+    }
+
+    function openLunchRouteInGoogleMaps(index) {
+      const lunchStop = appState.stops[index];
+      if (!lunchStop) return;
+
+      const lunchDest = normalizeStopForMapQuery(lunchStop);
+      if (!lunchDest) {
+        showToast('⚠️ 先に昼食の「お店の名前」または「住所」を入力してください！');
+        return;
+      }
+
+      let origin = '琵琶湖グランドホテル';
+      for (let i = index - 1; i >= 0; i--) {
+        const prevQuery = normalizeStopForMapQuery(appState.stops[i]);
+        if (prevQuery) {
+          origin = prevQuery;
+          break;
+        }
+      }
+
+      const url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(lunchDest)}&travelmode=driving`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function openFullRouteInGoogleMaps() {
+      const origin = '琵琶湖グランドホテル';
+      const destination = '清水坂観光駐車場';
+      const waypoints = appState.stops
+        .map(s => normalizeStopForMapQuery(s))
+        .filter(Boolean);
+
+      let url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&travelmode=driving`;
+      if (waypoints.length > 0) {
+        url += `&waypoints=${encodeURIComponent(waypoints.join('|'))}`;
+      }
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    // =========================================================
+    // 10. 提出用A4 PDF生成・印刷・JSON保存/読込
+    // =========================================================
+    function buildSubmissionHtml() {
+      let currentTime = 9 * 60;
+      let totalMove = 0;
+      let totalStay = 0;
+      let totalFee = 0;
+
+      const rowsHtml = appState.stops.map((s, idx) => {
+        const move = parseInt(s.moveMinutes, 10) || 0;
+        const stay = parseInt(s.stayMinutes, 10) || 0;
+        const fee = parseInt(s.feePerPerson, 10) || 0;
+        const arr = currentTime + move;
+        const dep = arr + stay;
+        currentTime = dep;
+        totalMove += move;
+        totalStay += stay;
+        if (s.type !== 'lunch') {
+          totalFee += fee;
+        }
+
+        const rowBg = s.type === 'checkpoint' ? '#fff1f2' : s.type === 'lunch' ? '#fff7ed' : '#ffffff';
+        const feeText = s.type === 'lunch' ? `${fee.toLocaleString()}円(昼食)` : `${fee.toLocaleString()}円`;
+        const placeNameHtml = (s.type === 'lunch' && s.address && s.address.trim())
+          ? `${escapeHtml(s.name)}<div style="font-size:10.5px; font-weight:normal; color:#475569; margin-top:2px;">📍 住所：${escapeHtml(s.address.trim())}</div>`
+          : escapeHtml(s.name);
+        return `
+          <tr style="background:${rowBg};">
+            <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:center; font-weight:bold;">${idx + 1}</td>
+            <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:center; font-weight:bold;">${formatMinutesToHHMM(arr)} 〜 ${formatMinutesToHHMM(dep)}</td>
+            <td style="border:1px solid #94a3b8; padding:6px 8px; font-weight:bold;">${placeNameHtml}</td>
+            <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:center;">移動${move}分 / 滞在${stay}分</td>
+            <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:right; font-weight:bold;">${feeText}</td>
+            <td style="border:1px solid #94a3b8; padding:6px 8px; font-size:11px;">${escapeHtml(s.memo || '')}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const finalMove = parseInt(appState.finalMoveMinutes, 10) || 0;
+      totalMove += finalMove;
+      const goalArr = currentTime + finalMove;
+      const groupTotal = totalFee * (parseInt(appState.memberCount, 10) || 6);
+
+      const routeNodes = ['宿(09:00)', ...appState.stops.map(s => s.name.split('（')[0]), `清水寺(${formatMinutesToHHMM(goalArr)})`];
+      const routeDiagramHtml = routeNodes.map((label, i) => `
+        <span style="display:inline-block; background:${i === 0 ? '#dbeafe' : i === routeNodes.length - 1 ? '#d1fae5' : '#f1f5f9'}; border:1px solid #64748b; border-radius:6px; padding:3px 7px; font-size:11px; font-weight:bold; margin:2px;">
+          ${escapeHtml(label)}
+        </span>
+        ${i < routeNodes.length - 1 ? '<span style="font-weight:bold; color:#475569;">➔</span>' : ''}
+      `).join('');
+
+      return `
+        <div style="font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif; color:#0f172a;">
+          <div style="border-bottom:3px solid #0f766e; padding-bottom:8px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:flex-end;">
+            <div>
+              <div style="font-size:12px; font-weight:bold; color:#0f766e;">修学旅行 ジャンボタクシー班別行動計画書</div>
+              <div style="font-size:20px; font-weight:900; margin-top:2px;">
+                コース名：${escapeHtml(appState.courseName || '（コース名未入力）')}
+              </div>
+            </div>
+            <div style="text-align:right; font-size:14px; font-weight:900; background:#f1f5f9; padding:6px 12px; border-radius:8px; border:1px solid #cbd5e1;">
+              ${escapeHtml(appState.grade)}年 ${escapeHtml(appState.classNum)}組 ${escapeHtml(appState.hanNum)}班（${appState.memberCount}名）
+            </div>
+          </div>
+
+          <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:12px;">
+            <thead>
+              <tr style="background:#0f766e; color:#ffffff;">
+                <th style="border:1px solid #475569; padding:6px; width:36px;">順</th>
+                <th style="border:1px solid #475569; padding:6px; width:115px;">予定時刻</th>
+                <th style="border:1px solid #475569; padding:6px;">見学地・昼食場所</th>
+                <th style="border:1px solid #475569; padding:6px; width:125px;">移動・滞在時間</th>
+                <th style="border:1px solid #475569; padding:6px; width:75px;">1人費用</th>
+                <th style="border:1px solid #475569; padding:6px; width:130px;">メモ・注意点</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="background:#eff6ff;">
+                <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:center; font-weight:bold;">発</td>
+                <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:center; font-weight:bold;">09:00 出発</td>
+                <td style="border:1px solid #94a3b8; padding:6px 8px; font-weight:bold;">滋賀・琵琶湖グランドホテル</td>
+                <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:center;">—</td>
+                <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:right;">0円</td>
+                <td style="border:1px solid #94a3b8; padding:6px 8px; font-size:11px;">タクシー乗車開始</td>
+              </tr>
+              ${rowsHtml}
+              <tr style="background:#ecfdf5;">
+                <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:center; font-weight:bold;">着</td>
+                <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:center; font-weight:bold;">${formatMinutesToHHMM(goalArr)} 到着</td>
+                <td style="border:1px solid #94a3b8; padding:6px 8px; font-weight:bold;">清水坂観光駐車場</td>
+                <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:center;">最終移動 ${finalMove}分</td>
+                <td style="border:1px solid #94a3b8; padding:6px 8px; text-align:right;">0円</td>
+                <td style="border:1px solid #94a3b8; padding:6px 8px; font-size:11px; font-weight:bold; color:#065f46;">16:00 駐車場出発厳守</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style="display:flex; gap:12px; margin-bottom:12px;">
+            <div style="flex:1; border:1.5px solid #cbd5e1; border-radius:8px; padding:8px 10px; background:#f8fafc;">
+              <div style="font-size:11px; font-weight:bold; color:#475569; margin-bottom:4px;">🗺️ 巡回ルート概略</div>
+              <div>${routeDiagramHtml}</div>
+            </div>
+            <div style="width:240px; border:1.5px solid #0f766e; border-radius:8px; padding:8px 10px; background:#f0fdfa; font-size:12px;">
+              <div><strong>移動合計：</strong>${totalMove}分 ／ <strong>滞在合計：</strong>${totalStay}分</div>
+              <div style="margin-top:4px;"><strong>1人拝観料合計：</strong><span style="font-size:15px; font-weight:900;">${totalFee.toLocaleString()}円</span>（上限 ${appState.budgetPerPerson.toLocaleString()}円）</div>
+              <div style="margin-top:2px; font-size:11px; color:#334155;">班全員（${appState.memberCount}名）合計：${groupTotal.toLocaleString()}円</div>
+            </div>
+          </div>
+
+          <div style="border:1px solid #94a3b8; border-radius:8px; padding:8px 12px; font-size:11px;">
+            <strong>【班員氏名・緊急連絡メモ欄】</strong>
+            <div style="height:36px;"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openCleanPdfPreviewModal() {
+      document.getElementById('cleanPdfRenderArea').innerHTML = buildSubmissionHtml();
+      document.getElementById('cleanPdfModal').classList.remove('hidden');
+    }
+
+    function closeCleanPdfModal() {
+      document.getElementById('cleanPdfModal').classList.add('hidden');
+    }
+
+    function executePdfBlobDownload() {
+      const element = document.getElementById('cleanPdfRenderArea');
+      const filename = `修学旅行計画_${appState.grade}年${appState.classNum}組${appState.hanNum}班.pdf`;
+      const opt = {
+        margin: 8,
+        filename: filename,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+      if (typeof html2pdf !== 'undefined') {
+        html2pdf().set(opt).from(element).save();
+        showToast('⬇️ PDFファイルのダウンロードを開始しました！');
+      } else {
+        triggerSystemPrintPdf();
+      }
+    }
+
+    function openPdfInNewTab() {
+      const element = document.getElementById('cleanPdfRenderArea');
+      const opt = {
+        margin: 8,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+      if (typeof html2pdf !== 'undefined') {
+        html2pdf().set(opt).from(element).outputPdf('bloburl').then((url) => {
+          window.open(url, '_blank');
+        });
+      } else {
+        triggerSystemPrintPdf();
+      }
+    }
+
+    function exportPlanJson() {
+      const dataStr = JSON.stringify(appState, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `修学旅行ルート_${appState.grade}年${appState.classNum}組${appState.hanNum}班.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('💾 計画データ（.json）を保存しました！');
+    }
+
+    function importPlanJson(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          appState = { ...appState, ...parsed };
+          document.getElementById('gradeSelect').value = appState.grade || '2';
+          document.getElementById('classSelect').value = appState.classNum || '1';
+          document.getElementById('hanSelect').value = appState.hanNum || '1';
+          document.getElementById('memberCountInput').value = appState.memberCount || 6;
+          document.getElementById('budgetPerPersonInput').value = appState.budgetPerPerson ?? 5000;
+          document.getElementById('courseNameInput').value = appState.courseName || '';
+          recalculateAndRenderAll();
+          showToast('📂 計画データを読み込みました！');
+        } catch (err) {
+          showToast('⚠️ ファイルの読み込みに失敗しました');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function updateKyotoMapSpotStates() {
+      const addedIds = new Set(appState.stops.map(s => s.spotId).filter(Boolean));
+      const hasCheckpoint = appState.stops.some(s => s.type === 'checkpoint');
+
+      document.querySelectorAll('#kyotoMapModal [data-map-spot]').forEach(group => {
+        const spotId = group.getAttribute('data-map-spot');
+        const isAdded = spotId === 'kiyomizu_niomon' ? hasCheckpoint : addedIds.has(spotId);
+        const rect = group.querySelector('.map-btn-rect');
+        const text = group.querySelector('.map-btn-text');
+        const subText = group.querySelector('.map-sub-text');
+
+        if (isAdded) {
+          group.setAttribute('filter', 'url(#addedGrayFilter)');
+          group.style.opacity = '0.78';
+          if (rect) {
+            rect.setAttribute('fill', '#cbd5e1');
+            rect.setAttribute('stroke', '#94a3b8');
+            rect.setAttribute('stroke-width', '1.8');
+          }
+          if (subText) {
+            subText.setAttribute('fill', '#64748b');
+            subText.textContent = '✔ ルートに追加済み（再度押すと解除）';
+          }
+          if (text) {
+            text.setAttribute('fill', '#475569');
+            const defaultLabel = text.getAttribute('data-default-text') || '';
+            const cleanName = defaultLabel.replace(/^＋\s*/, '');
+            text.textContent = `✔ 追加済：${cleanName}`;
+          }
+        } else {
+          group.setAttribute('filter', 'url(#cardShadow)');
+          group.style.opacity = '1';
+          if (rect) {
+            rect.setAttribute('fill', rect.getAttribute('data-default-fill') || '#0d9488');
+            const defaultStroke = rect.getAttribute('data-default-stroke');
+            if (defaultStroke) {
+              rect.setAttribute('stroke', defaultStroke);
+            } else {
+              rect.removeAttribute('stroke');
+            }
+          }
+          if (subText) {
+            subText.setAttribute('fill', subText.getAttribute('data-default-fill') || '#fde047');
+            subText.textContent = subText.getAttribute('data-default-text') || '';
+          }
+          if (text) {
+            text.setAttribute('fill', '#ffffff');
+            text.textContent = text.getAttribute('data-default-text') || '';
+          }
+        }
+      });
+    }
+
+    function triggerSystemPrintPdf() {
+      document.getElementById('printSubmissionSheet').innerHTML = buildSubmissionHtml();
+      window.print();
+    }
+
+    function copyPlanForSubmission() {
+      let currentTime = 9 * 60;
+      let totalFee = 0;
+      const lines = [
+        `【修学旅行 タクシー班別行動計画】`,
+        `班：${appState.grade}年${appState.classNum}組${appState.hanNum}班（${appState.memberCount}名）`,
+        `コース名：${appState.courseName || '未設定'}`,
+        `------------------------------------`,
+        `09:00 発：滋賀・琵琶湖グランドホテル`
+      ];
+
+      appState.stops.forEach(s => {
+        const move = parseInt(s.moveMinutes, 10) || 0;
+        const stay = parseInt(s.stayMinutes, 10) || 0;
+        const fee = parseInt(s.feePerPerson, 10) || 0;
+        const arr = currentTime + move;
+        const dep = arr + stay;
+        currentTime = dep;
+        if (s.type !== 'lunch') {
+          totalFee += fee;
+        }
+        const addrNote = (s.type === 'lunch' && s.address && s.address.trim()) ? ` [住所:${s.address.trim()}]` : '';
+        lines.push(`  ↓ タクシー移動 ${move}分`);
+        lines.push(`${formatMinutesToHHMM(arr)}〜${formatMinutesToHHMM(dep)}：${s.name}${addrNote}（滞在${stay}分 / ${fee}円）`);
+      });
+
+      const finalMove = parseInt(appState.finalMoveMinutes, 10) || 0;
+      const goalArr = currentTime + finalMove;
+      lines.push(`  ↓ タクシー移動 ${finalMove}分`);
+      lines.push(`${formatMinutesToHHMM(goalArr)} 着：清水坂観光駐車場（16:00出発厳守）`);
+      lines.push(`------------------------------------`);
+      lines.push(`1人あたり拝観料・入場料合計：${totalFee.toLocaleString()}円（上限 ${appState.budgetPerPerson.toLocaleString()}円）`);
+
+      const textToCopy = lines.join('\n');
+      const textarea = document.createElement('textarea');
+      textarea.value = textToCopy;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('📋 行動計画テキストをクリップボードにコピーしました！');
+      } catch (e) {
+        showToast('コピーに失敗しました');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // =========================================================
+    // 11. ユーティリティ
+    // =========================================================
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toastMessage');
+      document.getElementById('toastText').textContent = message;
+      toast.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>
